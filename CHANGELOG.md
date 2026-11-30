@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.6.1](https://github.com/roquerodrigo/release-autopilot/compare/v1.6.0...v1.6.1) (2026-11-30)
+
+### Improvements
+
+- Updated the bundled `@anthropic-ai/sdk` dependency to version 1.12.0. ([#44](https://github.com/roquerodrigo/release-autopilot/pull/44))
+
 ## [1.6.0](https://github.com/roquerodrigo/release-autopilot/compare/v1.5.4...v1.6.0) (2026-11-26)
 
 ### New features
