@@ -10,7 +10,7 @@ rules:
         "*": hash-pin
   dangerous-triggers:
     ignore:
-      # The shared auto-assign workflow runs on pull_request_target, but it
-      # checks nothing out and only calls the issues API, so no pull request
-      # content reaches a shell.
+      # The shared auto-assign workflow runs on workflow_run for fork pull
+      # requests, but it checks nothing out and only calls the issues API, so
+      # no pull request content reaches a shell.
       - auto-assign.yml
