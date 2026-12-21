@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
+import type { ReleasePullRequest } from '../src/application/ports.ts';
+import type { WrittenNotes } from '../src/domain/release-notes.ts';
+
 import { PrepareReleasePullRequest } from '../src/application/prepare-release-pull-request.ts';
 import { PreviewPastRelease } from '../src/application/preview-past-release.ts';
 import { PublishMergedRelease } from '../src/application/publish-merged-release.ts';
@@ -15,6 +18,8 @@ import {
   FixedAuthor,
   FixedPlanner,
   InMemoryReader,
+  itemAt,
+  present,
   RecordingPublisher,
   RecordingReporter,
   writtenEntry,
@@ -54,7 +59,7 @@ describe('PrepareReleasePullRequest', () => {
     plan: ReleasePlan | undefined,
     author = new FixedAuthor(NOTES),
     planner = new FixedPlanner(plan),
-  ) =>
+  ): PrepareReleasePullRequest =>
     new PrepareReleasePullRequest({
       author,
       clock: () => new Date('2026-11-02T12:00:00Z'),
@@ -74,7 +79,7 @@ describe('PrepareReleasePullRequest', () => {
     reader.files.set('CHANGELOG.md', '# Changelog\n\n## 1.0.0\n\nOld.\n');
     await prepare(PLAN).run('main');
 
-    const [draft] = publisher.written;
+    const draft = itemAt(publisher.written, 0);
     assert.equal(publisher.written.length, 1);
     assert.equal(draft.title, 'chore(main): release 1.1.0');
     assert.equal(draft.head, 'release/main');
@@ -91,7 +96,9 @@ describe('PrepareReleasePullRequest', () => {
       version: '1.1.0',
     });
 
-    const changelog = draft.changes.find((change) => change.path === 'CHANGELOG.md')!.content;
+    const changelog = present(
+      draft.changes.find((change) => change.path === 'CHANGELOG.md'),
+    ).content;
     assert.match(changelog, /^# Changelog\n\n## \[1\.1\.0\]/);
     assert.match(changelog, /## 1\.0\.0\n\nOld\./);
     assert.doesNotMatch(changelog, /### Support/);
@@ -101,8 +108,8 @@ describe('PrepareReleasePullRequest', () => {
   it('leaves the support section out when the project turns it off', async () => {
     reader.files.set('.release-autopilot.yml', 'support: false\n');
     await prepare(PLAN).run('main');
-    assert.doesNotMatch(publisher.written[0].body, /### Support/);
-    assert.match(publisher.written[0].body, /- Added a thing\.\n\n<!-- release-autopilot/);
+    assert.doesNotMatch(itemAt(publisher.written, 0).body, /### Support/);
+    assert.match(itemAt(publisher.written, 0).body, /- Added a thing\.\n\n<!-- release-autopilot/);
   });
 
   it('never touches the pull request when the notes cannot be written', async () => {
@@ -135,10 +142,44 @@ describe('PrepareReleasePullRequest', () => {
     await prepare(PLAN, author).run('main');
     assert.equal(author.calls, 3);
     assert.match(
-      reporter.warnings[0],
+      itemAt(reporter.warnings, 0),
       /an entry is empty or has an unknown category, so the model writes them again \(attempt 2 of 3\)/,
     );
-    assert.match(publisher.written[0].body, /- Added a thing\./);
+    assert.match(itemAt(publisher.written, 0).body, /- Added a thing\./);
+  });
+
+  it('settles an answer off the schema by what the notes need from it', async () => {
+    const answering = (answer: unknown): FixedAuthor => new FixedAuthor(answer as WrittenNotes);
+    const entry = writtenEntry('added', 'Added a thing.');
+    const tolerated = {
+      entries: [
+        {
+          ...entry,
+          pull_requests: ['3'],
+        },
+      ],
+      summary: 'text',
+      title: null,
+    };
+    await prepare(PLAN, answering(tolerated)).run('main');
+    assert.match(itemAt(publisher.written, 0).body, /- Added a thing\./);
+
+    const askedAgain = answering({
+      ...NOTES,
+      entries: [
+        {
+          ...entry,
+          category: undefined,
+        },
+      ],
+    });
+    await assert.rejects(prepare(PLAN, askedAgain).run('main'), RejectedNotesError);
+    assert.equal(askedAgain.calls, 3);
+
+    const fatal = answering({ entries: [entry] });
+    await assert.rejects(prepare(PLAN, fatal).run('main'), TypeError);
+    assert.equal(fatal.calls, 1);
+    assert.equal(publisher.written.length, 1);
   });
 
   it('neither calls the model nor writes when the notes are still current', async () => {
@@ -216,7 +257,7 @@ describe('PrepareReleasePullRequest', () => {
     await prepare(PLAN, author).run('main', { forced: true });
     assert.deepEqual(author.demands, [{ forced: true }]);
     assert.equal(publisher.written.length, 1);
-    assert.deepEqual(stateOfPullRequest(publisher.written[0].body), {
+    assert.deepEqual(stateOfPullRequest(itemAt(publisher.written, 0).body), {
       fingerprint: notesFingerprint({
         commitShas: ['a'],
         configuration: undefined,
@@ -234,7 +275,7 @@ describe('PrepareReleasePullRequest', () => {
     const author = new FixedAuthor(writtenNotes(), NOTES);
     await prepare(PLAN, author).run('main', { forced: true });
     assert.equal(author.calls, 2);
-    assert.match(reporter.warnings[0], /a forced release has no entries/);
+    assert.match(itemAt(reporter.warnings, 0), /a forced release has no entries/);
     assert.equal(publisher.written.length, 1);
   });
 
@@ -261,7 +302,7 @@ describe('PrepareReleasePullRequest', () => {
     };
     await prepare(PLAN, author).run('main', { forced: true });
     assert.equal(author.calls, 1);
-    assert.equal(stateOfPullRequest(publisher.written[0].body)?.forced, true);
+    assert.equal(stateOfPullRequest(itemAt(publisher.written, 0).body)?.forced, true);
   });
 
   it('keeps a forced pull request forced on the runs that follow', async () => {
@@ -280,7 +321,7 @@ describe('PrepareReleasePullRequest', () => {
     await prepare(PLAN, author).run('main');
     assert.deepEqual(author.demands, [{ forced: true }, { forced: true }]);
     assert.deepEqual(publisher.closed, []);
-    assert.equal(stateOfPullRequest(publisher.written[0].body)?.forced, true);
+    assert.equal(stateOfPullRequest(itemAt(publisher.written, 0).body)?.forced, true);
   });
 
   it('leaves a forced pull request untouched while its notes are current', async () => {
@@ -349,8 +390,8 @@ changelogs:
 `,
     );
     await prepare(PLAN).run('main');
-    const paths = publisher.written[0].changes.map((change) => change.path);
-    assert.deepEqual(paths.sort(), [
+    const paths = itemAt(publisher.written, 0).changes.map((change) => change.path);
+    assert.deepEqual(paths.toSorted(), [
       'CHANGELOG.md',
       'docs/CHANGELOG.en.md',
       'docs/en/1.1.0.md',
@@ -374,10 +415,10 @@ version_files:
     const planner = new FixedPlanner(PLAN);
     await prepare(PLAN, new FixedAuthor(NOTES), planner).run('main');
     assert.deepEqual(
-      planner.requests[0].versionFiles.map((file) => file.path),
+      itemAt(planner.requests, 0).versionFiles.map((file) => file.path),
       ['src/manifest.json'],
     );
-    const skill = publisher.written[0].changes.find((change) => change.path === 'SKILL.md');
+    const skill = itemAt(publisher.written, 0).changes.find((change) => change.path === 'SKILL.md');
     assert.equal(skill?.content, 'version: 1.1.0\n');
   });
 
@@ -441,7 +482,7 @@ version_files:
 });
 
 describe('PublishMergedRelease', () => {
-  const merged = (version: string) => ({
+  const merged = (version: string): ReleasePullRequest => ({
     body: pullRequestBodyOf(`## ${version}\n\nNotes.\n\n### Support\n\nHelp.`, {
       fingerprint: 'f',
       version,
@@ -482,7 +523,7 @@ describe('PublishMergedRelease', () => {
       undefined,
     );
     assert.deepEqual(actual.releases, []);
-    assert.match(reporter.infos[0], /Dry run: would publish v1\.1\.0 at merged/);
+    assert.match(itemAt(reporter.infos, 0), /Dry run: would publish v1\.1\.0 at merged/);
   });
 
   it('publishes nothing twice', async () => {
@@ -524,6 +565,20 @@ describe('PublishMergedRelease', () => {
     );
     assert.equal(reporter.warnings.length, 1);
     assert.deepEqual(publisher.releases, []);
+  });
+
+  it('publishes from a record that lost its fingerprint', async () => {
+    const publisher = new RecordingPublisher();
+    publisher.merged = {
+      body: 'Notes.\n\n<!-- release-autopilot: {"version":"1.1.0"} -->\n',
+      mergeCommitSha: 'merged',
+      number: 1,
+      url: 'u',
+    };
+    await new PublishMergedRelease(new InMemoryReader(), publisher, new RecordingReporter()).run(
+      'main',
+    );
+    assert.equal(itemAt(publisher.releases, 0).tag, 'v1.1.0');
   });
 });
 
@@ -574,12 +629,10 @@ describe('a dry run', () => {
 
 describe('runRelease', () => {
   const failingPrepare = {
-    run: async () => {
-      throw new Error('model down');
-    },
+    run: () => Promise.reject(new Error('model down')),
   } as unknown as PrepareReleasePullRequest;
-  const publishing = (result: undefined | { tag: string; version: string }) =>
-    ({ run: async () => result }) as unknown as PublishMergedRelease;
+  const publishing = (result: undefined | { tag: string; version: string }): PublishMergedRelease =>
+    ({ run: () => Promise.resolve(result) }) as unknown as PublishMergedRelease;
 
   it('does not let the next pull request hold back a release already cut', async () => {
     const reporter = new RecordingReporter();
@@ -592,7 +645,7 @@ describe('runRelease', () => {
       published: release,
       pullRequest: undefined,
     });
-    assert.match(reporter.warnings[0], /model down/);
+    assert.match(itemAt(reporter.warnings, 0), /model down/);
   });
 
   it('fails when there is no release to protect', async () => {
@@ -609,7 +662,9 @@ describe('runRelease', () => {
       number: 1,
       url: 'u',
     };
-    const prepare = { run: async () => pullRequest } as unknown as PrepareReleasePullRequest;
+    const prepare = {
+      run: () => Promise.resolve(pullRequest),
+    } as unknown as PrepareReleasePullRequest;
     const outcome = await runRelease(
       'main',
       publishing(undefined),
@@ -622,10 +677,10 @@ describe('runRelease', () => {
   it('passes a forced release on to the pull request', async () => {
     const demands: unknown[] = [];
     const prepare = {
-      run: async (_branch: string, demand: unknown) => {
+      run: (_branch: string, demand: unknown) => {
         demands.push(demand);
 
-        return undefined;
+        return Promise.resolve(undefined);
       },
     } as unknown as PrepareReleasePullRequest;
     await runRelease('main', publishing(undefined), prepare, new RecordingReporter(), {
@@ -686,7 +741,7 @@ describe('PreviewPastRelease without anything relevant', () => {
 });
 
 describe('VersionFileDetector', () => {
-  const detected = async (files: Record<string, string>, yaml?: string) => {
+  const detected = async (files: Record<string, string>, yaml?: string): Promise<string[]> => {
     const reader = new InMemoryReader();
     for (const [path, content] of Object.entries(files)) {
       reader.files.set(path, content);
@@ -742,6 +797,13 @@ describe('VersionFileDetector', () => {
       await detected({ 'pyproject.toml': '[project]\nversion = "1"\ndynamic = ["version"]\n' }),
       [],
     );
+  });
+
+  it('takes a manifest that is not a table as having no version, and fails on a null one', async () => {
+    for (const manifest of ['[]', '3', '"1.0.0"', 'true']) {
+      assert.deepEqual(await detected({ 'package.json': manifest }), []);
+    }
+    await assert.rejects(detected({ 'package.json': 'null' }), TypeError);
   });
 
   it('lets a declared file replace a detected one', async () => {

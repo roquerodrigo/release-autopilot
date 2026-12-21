@@ -2,6 +2,7 @@ import type { ReleaseDemand } from '../application/ports.ts';
 import type { ProjectConfiguration } from '../domain/project-configuration.ts';
 import type { ReleaseSource } from '../domain/release-source.ts';
 
+import { NOT_FORCED } from '../application/ports.ts';
 import DEFAULT_PROMPT from './default-notes-prompt.md';
 
 const LANGUAGE_NAMES = new Intl.DisplayNames('en', { type: 'language' });
@@ -70,7 +71,7 @@ export function outputSchema(configuration: ProjectConfiguration): Record<string
 
 export function systemPrompt(
   configuration: ProjectConfiguration,
-  demand: ReleaseDemand = { forced: false },
+  demand: ReleaseDemand = NOT_FORCED,
 ): string {
   const relevanceRule = demand.forced ? FORCED_RULE : RELEVANCE_RULE;
   const markupRule = configuration.boldEntries ? BOLD_ENTRIES_RULE : NO_MARKUP_RULE;
@@ -97,7 +98,7 @@ ${sections}
 
 export function userMessage(source: ReleaseSource, configuration: ProjectConfiguration): string {
   const languages = configuration.languages
-    .map((language) => `\`${language}\` (${LANGUAGE_NAMES.of(language)})`)
+    .map((language) => `\`${language}\` (${LANGUAGE_NAMES.of(language) ?? language})`)
     .join(', ');
   const texts = configuration.title ? '`title`, `summary`' : '`summary`';
 

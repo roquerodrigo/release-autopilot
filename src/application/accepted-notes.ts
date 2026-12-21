@@ -1,3 +1,4 @@
+import type { NonEmptyList } from '../domain/configuration-values.ts';
 import type { ProjectConfiguration } from '../domain/project-configuration.ts';
 import type { LocalizedNotes, WrittenNotes } from '../domain/release-notes.ts';
 import type { ReleaseSource } from '../domain/release-source.ts';
@@ -9,7 +10,7 @@ import { composedNotes } from '../domain/release-notes.ts';
 const MAXIMUM_ATTEMPTS = 3;
 
 export interface AcceptedNotes {
-  notes: LocalizedNotes[];
+  notes: NonEmptyList<LocalizedNotes>;
   written: WrittenNotes;
 }
 

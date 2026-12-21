@@ -9,7 +9,7 @@ const DEFAULT_PROMPT = readFileSync(
   new URL('../src/infrastructure/default-notes-prompt.md', import.meta.url),
   'utf8',
 ).trim();
-const english = (yaml?: string) => ProjectConfiguration.parse(yaml, 'en');
+const english = (yaml?: string): ProjectConfiguration => ProjectConfiguration.parse(yaml, 'en');
 
 interface Schema {
   properties: {

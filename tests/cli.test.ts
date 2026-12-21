@@ -3,9 +3,10 @@ import { describe, it } from 'node:test';
 
 import { runCommandLine } from '../src/cli.ts';
 import { pullRequestBodyOf } from '../src/domain/release-documents.ts';
-import { ReleaseAutopilot } from '../src/index.ts';
+import { ReleaseAutopilot, type ReleaseAutopilotOptions } from '../src/index.ts';
 import { claudeAnswer } from './fake-claude.ts';
 import { fakeGitHub, type FakeRepository, type RecordedWrite } from './fake-github.ts';
+import { urlOf } from './fetch-arguments.ts';
 
 const ENVIRONMENT = {
   ANTHROPIC_API_KEY: 'key',
@@ -64,16 +65,14 @@ function fakeFetch(repository: FakeRepository, writes: RecordedWrite[] = []): ty
   const github = fakeGitHub(repository, writes);
 
   return async (input, init) =>
-    new URL(String(input)).hostname === 'api.anthropic.com'
-      ? claudeAnswer(NOTES)
-      : github(input, init);
+    urlOf(input).hostname === 'api.anthropic.com' ? claudeAnswer(NOTES) : github(input, init);
 }
 
 async function run(
   argumentList: string[],
   repository: FakeRepository = UNRELEASED,
   environment: Record<string, string | undefined> = ENVIRONMENT,
-) {
+): Promise<{ errors: string; exitCode: number; writes: RecordedWrite[]; written: string }> {
   const writes: RecordedWrite[] = [];
   let errors = '';
   let written = '';
@@ -226,7 +225,7 @@ describe('the command line', () => {
 
 describe('the library', () => {
   it('reports to the console unless given a reporter', async (context) => {
-    const info = context.mock.method(console, 'info', () => {});
+    const info = context.mock.method(console, 'info', () => undefined);
     const outcome = await new ReleaseAutopilot({
       ...options(),
       fetch: fakeFetch(merged()),
@@ -247,7 +246,7 @@ describe('the library', () => {
   });
 });
 
-function options() {
+function options(): ReleaseAutopilotOptions {
   return {
     anthropicApiKey: 'key',
     repository: 'owner/project',

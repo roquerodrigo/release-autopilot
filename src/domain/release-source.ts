@@ -72,7 +72,7 @@ function boundedFiles(
   configuration: ProjectConfiguration,
 ): CommitFile[] {
   let remaining = writtenByBot ? 0 : MAXIMUM_PATCH_CHARACTERS_PER_COMMIT;
-  const priorityFirst = [...files].sort(
+  const priorityFirst = files.toSorted(
     (first, second) =>
       Number(configuration.isPriority(second.path)) - Number(configuration.isPriority(first.path)),
   );

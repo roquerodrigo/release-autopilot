@@ -9,6 +9,7 @@ import { PreviewPastRelease } from './application/preview-past-release.ts';
 import { PublishMergedRelease } from './application/publish-merged-release.ts';
 import { runRelease } from './application/run-release.ts';
 import { ClaudeNotesAuthor } from './infrastructure/claude-notes-author.ts';
+import { discard } from './infrastructure/discard.ts';
 import { DryRunReleasePublisher } from './infrastructure/dry-run-release-publisher.ts';
 import { GitHubReleasePublisher } from './infrastructure/github-release-publisher.ts';
 import { GitHubRepositoryReader } from './infrastructure/github-repository-reader.ts';
@@ -47,7 +48,7 @@ export class ReleaseAutopilot {
     for (const [name, value] of [
       ['anthropicApiKey', options.anthropicApiKey],
       ['token', options.token],
-    ]) {
+    ] as const) {
       if (!value) {
         throw new Error(`${name} is required`);
       }
@@ -64,10 +65,10 @@ export class ReleaseAutopilot {
     this.octokit = new Octokit({
       auth: options.token,
       log: {
-        debug() {},
-        error() {},
-        info() {},
-        warn() {},
+        debug: discard,
+        error: discard,
+        info: discard,
+        warn: discard,
       },
       request: { fetch: options.fetch },
     });

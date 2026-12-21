@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+
 import type {
   NotesAuthor,
   ReleaseDemand,
@@ -8,7 +10,7 @@ import type {
   Reporter,
   RepositoryReader,
 } from '../src/application/ports.ts';
-import type { WrittenNotes } from '../src/domain/release-notes.ts';
+import type { WrittenEntry, WrittenNotes } from '../src/domain/release-notes.ts';
 import type { CommitSummary, ReleasePlan } from '../src/domain/release-plan.ts';
 import type { CommitDetails } from '../src/domain/release-source.ts';
 
@@ -23,19 +25,12 @@ export class FixedAuthor implements NotesAuthor {
     this.answers = answers;
   }
 
-  async write(
-    _source: unknown,
-    _configuration: unknown,
-    demand: ReleaseDemand,
-  ): Promise<WrittenNotes> {
+  write(_source: unknown, _configuration: unknown, demand: ReleaseDemand): Promise<WrittenNotes> {
     this.demands.push(demand);
-    const answer = this.answers[Math.min(this.calls, this.answers.length - 1)];
+    const answer = itemAt(this.answers, Math.min(this.calls, this.answers.length - 1));
     this.calls += 1;
-    if (answer instanceof Error) {
-      throw answer;
-    }
 
-    return answer;
+    return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
   }
 }
 
@@ -47,10 +42,10 @@ export class FixedPlanner implements ReleasePlanner {
     this.plan_ = plan;
   }
 
-  async plan(request: Parameters<ReleasePlanner['plan']>[0]): Promise<ReleasePlan | undefined> {
+  plan(request: Parameters<ReleasePlanner['plan']>[0]): Promise<ReleasePlan | undefined> {
     this.requests.push(request);
 
-    return this.plan_;
+    return Promise.resolve(this.plan_);
   }
 }
 
@@ -61,47 +56,47 @@ export class InMemoryReader implements RepositoryReader {
   readonly repository = 'owner/project';
   readonly tags = new Set<string>();
 
-  async commitDetails(sha: string): Promise<CommitDetails> {
-    return (
+  commitDetails(sha: string): Promise<CommitDetails> {
+    return Promise.resolve(
       this.commits.get(sha) ?? {
         authorLogin: 'someone',
         files: [],
         message: `feat: ${sha}`,
         pullRequest: undefined,
-      }
+      },
     );
   }
 
-  async commitsBetween(): Promise<CommitSummary[]> {
-    return this.compared;
+  commitsBetween(): Promise<CommitSummary[]> {
+    return Promise.resolve(this.compared);
   }
 
-  async defaultBranch(): Promise<string> {
-    return 'main';
+  defaultBranch(): Promise<string> {
+    return Promise.resolve('main');
   }
 
-  async fileAt(path: string): Promise<string | undefined> {
-    return this.files.get(path);
+  fileAt(path: string): Promise<string | undefined> {
+    return Promise.resolve(this.files.get(path));
   }
 
-  async firstParentOf(): Promise<string> {
-    return 'parent';
+  firstParentOf(): Promise<string> {
+    return Promise.resolve('parent');
   }
 
-  async hasReleaseTag(): Promise<boolean> {
-    return [...this.tags].some(isReleaseTag);
+  hasReleaseTag(): Promise<boolean> {
+    return Promise.resolve([...this.tags].some(isReleaseTag));
   }
 
-  async headOf(): Promise<string> {
-    return 'head';
+  headOf(): Promise<string> {
+    return Promise.resolve('head');
   }
 
-  async pathsAt(): Promise<string[]> {
-    return [...this.files.keys()];
+  pathsAt(): Promise<string[]> {
+    return Promise.resolve([...this.files.keys()]);
   }
 
-  async tagExists(tag: string): Promise<boolean> {
-    return this.tags.has(tag);
+  tagExists(tag: string): Promise<boolean> {
+    return Promise.resolve(this.tags.has(tag));
   }
 }
 
@@ -112,37 +107,39 @@ export class RecordingPublisher implements ReleasePublisher {
   releases: { body: string; tag: string; targetSha: string }[] = [];
   written: ReleasePullRequestDraft[] = [];
 
-  async closePullRequest(pullRequest: ReleasePullRequest): Promise<void> {
+  closePullRequest(pullRequest: ReleasePullRequest): Promise<void> {
     this.closed.push(pullRequest);
+
+    return Promise.resolve();
   }
 
-  async createRelease(release: { body: string; tag: string; targetSha: string }): Promise<boolean> {
+  createRelease(release: { body: string; tag: string; targetSha: string }): Promise<boolean> {
     this.releases.push(release);
 
-    return true;
+    return Promise.resolve(true);
   }
 
-  async findLatestMergedPullRequest(): Promise<ReleasePullRequest | undefined> {
-    return this.merged;
+  findLatestMergedPullRequest(): Promise<ReleasePullRequest | undefined> {
+    return Promise.resolve(this.merged);
   }
 
-  async findOpenPullRequest(): Promise<ReleasePullRequest | undefined> {
-    return this.open;
+  findOpenPullRequest(): Promise<ReleasePullRequest | undefined> {
+    return Promise.resolve(this.open);
   }
 
-  async writePullRequest(
+  writePullRequest(
     draft: ReleasePullRequestDraft,
     open: ReleasePullRequest | undefined,
   ): Promise<ReleasePullRequest> {
     this.written.push(draft);
 
-    return (
+    return Promise.resolve(
       open ?? {
         body: draft.body,
         mergeCommitSha: null,
         number: 7,
         url: 'https://example.test/pull/7',
-      }
+      },
     );
   }
 }
@@ -160,7 +157,21 @@ export class RecordingReporter implements Reporter {
   }
 }
 
-export function writtenEntry(category: string, text: string, pullRequests: number[] = []) {
+export function itemAt<Item>(items: readonly Item[], index: number): Item {
+  return present(items[index]);
+}
+
+export function present<Value>(value: undefined | Value): Value {
+  assert.ok(value !== undefined, 'a value the test counts on is missing');
+
+  return value;
+}
+
+export function writtenEntry(
+  category: string,
+  text: string,
+  pullRequests: number[] = [],
+): WrittenEntry {
   return {
     category,
     pull_requests: pullRequests,
@@ -171,7 +182,7 @@ export function writtenEntry(category: string, text: string, pullRequests: numbe
   };
 }
 
-export function writtenNotes(...entries: ReturnType<typeof writtenEntry>[]): WrittenNotes {
+export function writtenNotes(...entries: WrittenEntry[]): WrittenNotes {
   return {
     entries,
     summary: {

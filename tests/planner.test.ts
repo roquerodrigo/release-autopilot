@@ -6,7 +6,7 @@ import type { StructuredVersionFile } from '../src/domain/version-file.ts';
 
 import { ReleasePleasePlanner } from '../src/infrastructure/release-please-planner.ts';
 import { fakeGitHub, type FakeRepository } from './fake-github.ts';
-import { RecordingReporter } from './support.ts';
+import { itemAt, present, RecordingReporter } from './support.ts';
 
 const RELEASED = {
   message: 'chore(main): release 1.0.0',
@@ -75,8 +75,8 @@ describe('ReleasePleasePlanner', () => {
       ],
     });
     assert.equal(planned?.version, '1.1.0');
-    assert.equal(planned?.previousTag, 'v1.0.0');
-    assert.deepEqual(planned?.commits, [
+    assert.equal(planned.previousTag, 'v1.0.0');
+    assert.deepEqual(planned.commits, [
       {
         isBreaking: false,
         sha: 'feature',
@@ -116,7 +116,7 @@ describe('ReleasePleasePlanner', () => {
       ],
     });
     assert.equal(planned?.version, '2.0.0');
-    assert.deepEqual(planned?.commits, [
+    assert.deepEqual(planned.commits, [
       {
         isBreaking: false,
         sha: 'plain',
@@ -162,7 +162,7 @@ describe('ReleasePleasePlanner', () => {
       },
       [jsonFile('manifest.json', '$.version')],
     );
-    assert.equal(planned?.fileChanges[0].content, '{\n  "version": "1.0.1"\n}\n');
+    assert.equal(itemAt(present(planned).fileChanges, 0).content, '{\n  "version": "1.0.1"\n}\n');
   });
 
   it('fails when a selector matches nothing, even with the version elsewhere in the file', async () => {

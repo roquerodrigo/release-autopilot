@@ -29,7 +29,7 @@ import {
 } from '../domain/release-plan.ts';
 import { withNewVersion } from '../domain/version-file.ts';
 import { acceptedNotesOf } from './accepted-notes.ts';
-import { releaseBranchOf } from './ports.ts';
+import { NOT_FORCED, releaseBranchOf } from './ports.ts';
 import { projectSnapshotAt } from './project-snapshot.ts';
 import { collectReleaseSource } from './release-source-collector.ts';
 import { VersionFileDetector } from './version-file-detector.ts';
@@ -52,7 +52,7 @@ export class PrepareReleasePullRequest {
 
   async run(
     branch: string,
-    requested: ReleaseDemand = { forced: false },
+    requested: ReleaseDemand = NOT_FORCED,
   ): Promise<ReleasePullRequest | undefined> {
     const { author, planner, publisher, reader, reporter } = this.collaborators;
     const headSha = await reader.headOf(branch);

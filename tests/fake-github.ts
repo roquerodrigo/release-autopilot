@@ -1,3 +1,7 @@
+import { isRecord } from '../src/domain/configuration-values.ts';
+import { textOfBody, urlOf } from './fetch-arguments.ts';
+import { itemAt } from './support.ts';
+
 export interface FakeCommit {
   message: string;
   sha: string;
@@ -46,30 +50,27 @@ const NOT_FOUND: Answer = {
 };
 
 export function fakeGitHub(repository: FakeRepository, writes: RecordedWrite[] = []): typeof fetch {
-  return async (input, init) => {
-    const { pathname, searchParams } = new URL(String(input));
+  return (input, init) => {
+    const { pathname, searchParams } = urlOf(input);
     const method = init?.method ?? 'GET';
-    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    const body = recordOfBody(init);
     const path = pathname.split('/').slice(4).join('/');
-    const answer =
-      pathname === '/graphql'
-        ? { data: { data: answerToQuery(repository, String(body.query)) } }
-        : method === 'GET'
-          ? answerToRead(repository, path, searchParams)
-          : answerToWrite(repository, path, body);
-    if (pathname !== '/graphql' && method !== 'GET') {
-      writes.push({
-        body,
-        method,
-        path,
-      });
+    if (pathname === '/graphql') {
+      return Promise.resolve(
+        responseOf({ data: { data: answerToQuery(repository, String(body.query)) } }),
+      );
     }
-    const { data, status = 200, text } = answer;
-
-    return new Response(text ?? JSON.stringify(data), {
-      headers: { 'content-type': text === undefined ? 'application/json' : 'text/plain' },
-      status,
+    if (method === 'GET') {
+      return Promise.resolve(responseOf(answerToRead(repository, path, searchParams)));
+    }
+    const answer = answerToWrite(repository, path, body);
+    writes.push({
+      body,
+      method,
+      path,
     });
+
+    return Promise.resolve(responseOf(answer));
   };
 }
 
@@ -156,7 +157,7 @@ function answerToRead(repository: FakeRepository, path: string, query: URLSearch
     };
   }
   if (path.startsWith('branches/')) {
-    return { data: { commit: { sha: repository.commits[0].sha } } };
+    return { data: { commit: { sha: itemAt(repository.commits, 0).sha } } };
   }
   if (path.startsWith('compare/')) {
     const commits = repository.commits
@@ -212,7 +213,9 @@ function answerToRead(repository: FakeRepository, path: string, query: URLSearch
   if (path.startsWith('git/blobs/')) {
     const index = Number(path.slice('git/blobs/'.length + BLOB_PREFIX.length));
 
-    return { data: { content: Buffer.from(Object.values(files)[index]).toString('base64') } };
+    return {
+      data: { content: Buffer.from(itemAt(Object.values(files), index)).toString('base64') },
+    };
   }
   if (path === 'pulls') {
     return {
@@ -258,4 +261,20 @@ function answerToWrite(
     data: { sha: `created-${path}` },
     status: 201,
   };
+}
+
+function recordOfBody(init: RequestInit | undefined): Record<string, unknown> {
+  const body: unknown = init?.body === undefined ? {} : JSON.parse(textOfBody(init));
+  if (!isRecord(body)) {
+    throw new TypeError('the body of a request is not an object');
+  }
+
+  return body;
+}
+
+function responseOf({ data, status = 200, text }: Answer): Response {
+  return new Response(text ?? JSON.stringify(data), {
+    headers: { 'content-type': text === undefined ? 'application/json' : 'text/plain' },
+    status,
+  });
 }

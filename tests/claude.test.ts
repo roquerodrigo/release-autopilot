@@ -6,7 +6,8 @@ import { RejectedNotesError } from '../src/domain/errors.ts';
 import { ProjectConfiguration } from '../src/domain/project-configuration.ts';
 import { ClaudeNotesAuthor } from '../src/infrastructure/claude-notes-author.ts';
 import { claudeAnswer } from './fake-claude.ts';
-import { RecordingReporter } from './support.ts';
+import { textOfBody } from './fetch-arguments.ts';
+import { itemAt, RecordingReporter } from './support.ts';
 
 const SOURCE = {
   commits: [],
@@ -17,14 +18,21 @@ const NOTES = {
   summary: { en: '' },
 };
 
-function authorAnswering(text: string | undefined, stopReason = 'end_turn') {
+function authorAnswering(
+  text: string | undefined,
+  stopReason = 'end_turn',
+): {
+  author: ClaudeNotesAuthor;
+  reporter: RecordingReporter;
+  requests: Record<string, unknown>[];
+} {
   const requests: Record<string, unknown>[] = [];
   const client = new Anthropic({
     apiKey: 'key',
-    fetch: async (_url, init) => {
-      requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    fetch: (_url, init) => {
+      requests.push(JSON.parse(textOfBody(init)) as Record<string, unknown>);
 
-      return claudeAnswer(text, stopReason);
+      return Promise.resolve(claudeAnswer(text, stopReason));
     },
     maxRetries: 0,
   });
@@ -45,9 +53,9 @@ describe('ClaudeNotesAuthor', () => {
       'en',
     );
     assert.deepEqual(await author.write(SOURCE, configuration, { forced: false }), NOTES);
-    assert.equal(requests[0].model, 'claude-opus-5-5');
-    assert.equal((requests[0].output_config as { effort: string }).effort, 'high');
-    assert.equal(requests[0].tools, undefined);
+    assert.equal(itemAt(requests, 0).model, 'claude-opus-5-5');
+    assert.equal((itemAt(requests, 0).output_config as { effort: string }).effort, 'high');
+    assert.equal(itemAt(requests, 0).tools, undefined);
   });
 
   it('falls back to the default model and effort', async () => {
@@ -57,8 +65,8 @@ describe('ClaudeNotesAuthor', () => {
       'The model read 1 tokens and wrote 1, and stopped with end_turn',
       `The model answered: ${JSON.stringify(NOTES)}`,
     ]);
-    assert.equal(requests[0].model, 'claude-sonnet-5-5');
-    assert.equal((requests[0].output_config as { effort: string }).effort, 'medium');
+    assert.equal(itemAt(requests, 0).model, 'claude-sonnet-5-5');
+    assert.equal((itemAt(requests, 0).output_config as { effort: string }).effort, 'medium');
   });
 
   it('rejects notes the model did not finish, after logging what it wrote', async () => {
@@ -77,5 +85,15 @@ describe('ClaudeNotesAuthor', () => {
       RejectedNotesError,
     );
     assert.equal(reporter.infos.length, 1);
+  });
+
+  it('hands over an answer off the schema as it is', async () => {
+    const answer = {
+      entries: [{ pull_requests: ['3'] }],
+      title: null,
+    };
+    const { author } = authorAnswering(JSON.stringify(answer));
+    const configuration = ProjectConfiguration.parse(undefined, 'en');
+    assert.deepEqual(await author.write(SOURCE, configuration, { forced: false }), answer);
   });
 });

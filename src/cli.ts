@@ -5,8 +5,8 @@ import type { Reporter } from './application/ports.ts';
 import { ReleaseAutopilot } from './release-autopilot.ts';
 
 export interface CommandLineOutput {
-  error(text: string): void;
-  write(text: string): void;
+  error: (text: string) => void;
+  write: (text: string) => void;
 }
 
 const USAGE = `Usage: release-autopilot [options]
@@ -64,7 +64,7 @@ export async function runCommandLine(
       force: values.force,
       reporter: reporterOn(output),
       repository: values.repository ?? required(environment, 'GITHUB_REPOSITORY', '--repository'),
-      token: environment.GITHUB_TOKEN || required(environment, 'GH_TOKEN', 'GITHUB_TOKEN'),
+      token: filled(environment.GITHUB_TOKEN) ?? required(environment, 'GH_TOKEN', 'GITHUB_TOKEN'),
     });
     if (previousTag && releaseTag) {
       output.write(await autopilot.previewPastRelease(previousTag, releaseTag));
@@ -74,7 +74,7 @@ export async function runCommandLine(
     const { published, pullRequest } = await autopilot.release();
     output.write(
       `${JSON.stringify({
-        pullRequest: pullRequest?.url || null,
+        pullRequest: filled(pullRequest?.url) ?? null,
         released: published !== undefined,
         tag: published?.tag ?? null,
         version: published?.version ?? null,
@@ -87,6 +87,10 @@ export async function runCommandLine(
 
     return 1;
   }
+}
+
+function filled(text: string | undefined): string | undefined {
+  return text === '' ? undefined : text;
 }
 
 function reporterOn(output: CommandLineOutput): Reporter {

@@ -14,10 +14,10 @@ import { composedNotes } from '../src/domain/release-notes.ts';
 import { notesFingerprint, releaseHeading } from '../src/domain/release-plan.ts';
 import { releaseCommitOf, type ReleaseSource } from '../src/domain/release-source.ts';
 import { declaredVersionFile, withNewVersion } from '../src/domain/version-file.ts';
-import { writtenEntry, writtenNotes } from './support.ts';
+import { itemAt, present, writtenEntry, writtenNotes } from './support.ts';
 
-const english = (yaml?: string) => ProjectConfiguration.parse(yaml, 'en');
-const invalid = (yaml: string) => {
+const english = (yaml?: string): ProjectConfiguration => ProjectConfiguration.parse(yaml, 'en');
+const invalid = (yaml: string): void => {
   assert.throws(() => english(yaml), InvalidConfigurationError);
 };
 const sourceOf = (...commits: Partial<ReleaseSource['commits'][number]>[]): ReleaseSource => ({
@@ -76,6 +76,13 @@ describe('ProjectConfiguration', () => {
     assert.equal(languageDeclaredBy(undefined), 'en');
   });
 
+  it('takes a manifest that is not a table as declaring no country, and fails on a null one', () => {
+    for (const manifest of ['[]', '3', '"BR"', 'true']) {
+      assert.equal(languageDeclaredBy(manifest), 'en');
+    }
+    assert.throws(() => languageDeclaredBy('null'), TypeError);
+  });
+
   it('lets a declared language win', () => {
     assert.equal(ProjectConfiguration.parse('language: en', 'pt-BR').primary.language, 'en');
   });
@@ -125,7 +132,7 @@ initial_version: 0.1.0
     const british = english('language: en-GB\n');
     assert.equal(british.primary.language, 'en-GB');
     assert.equal(british.primary.sectionTitles.fixed, 'Bug fixes');
-    assert.match(british.supportSection('owner/project')!, /### Support/);
+    assert.match(present(british.supportSection('owner/project')), /### Support/);
     invalid('language: pt-PT\n');
   });
 
@@ -137,8 +144,8 @@ changelogs:
     release_path: docs/{version}.md
 `);
     assert.equal(configuration.changelogs[0].path, 'CHANGELOG.md');
-    assert.equal(configuration.changelogs[1].path, '');
-    assert.equal(configuration.changelogs[1].releaseFilePath('1.2.3'), 'docs/1.2.3.md');
+    assert.equal(itemAt(configuration.changelogs, 1).path, '');
+    assert.equal(itemAt(configuration.changelogs, 1).releaseFilePath('1.2.3'), 'docs/1.2.3.md');
   });
 
   it('needs the texts of a language it does not know', () => {
@@ -165,12 +172,12 @@ changelogs:
 
   it('invites sponsorship unless told otherwise', () => {
     assert.match(
-      english().supportSection('owner/project')!,
+      present(english().supportSection('owner/project')),
       /### Support[\s\S]*\(https:\/\/github\.com\/sponsors\/owner\)/,
     );
-    assert.match(english('support: true').supportSection('owner/project')!, /### Support/);
+    assert.match(present(english('support: true').supportSection('owner/project')), /### Support/);
     assert.match(
-      ProjectConfiguration.parse(undefined, 'pt-BR').supportSection('owner/project')!,
+      present(ProjectConfiguration.parse(undefined, 'pt-BR').supportSection('owner/project')),
       /### Apoio/,
     );
     assert.equal(english('support: false').supportSection('owner/project'), undefined);
@@ -184,7 +191,7 @@ changelogs:
     const configuration = english(
       'changelogs:\n  - language: pt-BR\n  - language: es\n    path: es.md\n    sections:\n      breaking: Rotura\n      added: Novedades\n      changed: Mejoras\n      fixed: Correcciones\n',
     );
-    assert.match(configuration.supportSection('owner/project')!, /### Apoio/);
+    assert.match(present(configuration.supportSection('owner/project')), /### Apoio/);
   });
 
   it('reads the version files', () => {
@@ -287,10 +294,8 @@ describe('version files', () => {
       path: 'a.md',
       pattern: '^v\\d\\.\\d (\\d)',
     });
-    assert.equal(file.kind, 'pattern');
-    if (file.kind === 'pattern') {
-      assert.equal(withNewVersion('v1.1 1\n', file, '2.0.0'), 'v1.1 2.0.0\n');
-    }
+    assert.ok(file.kind === 'pattern');
+    assert.equal(withNewVersion('v1.1 1\n', file, '2.0.0'), 'v1.1 2.0.0\n');
   });
 
   it('replaces only the captured version and keeps the rest of the line', () => {
@@ -298,20 +303,15 @@ describe('version files', () => {
       path: 'SKILL.md',
       pattern: '^version: (\\S+)',
     });
-    assert.equal(file.kind, 'pattern');
-    if (file.kind === 'pattern') {
-      const content = 'name: x\nversion: 1.5.0 # kept\nother: 1.5.0\n';
-      assert.equal(
-        withNewVersion(content, file, '1.6.0'),
-        'name: x\nversion: 1.6.0 # kept\nother: 1.5.0\n',
-      );
-      assert.throws(() => withNewVersion('nothing here', file, '1.6.0'), InvalidConfigurationError);
-      assert.throws(
-        () => withNewVersion('other: 1.6.0\n', file, '1.6.0'),
-        InvalidConfigurationError,
-      );
-      assert.equal(withNewVersion('version: 1.6.0\n', file, '1.6.0'), 'version: 1.6.0\n');
-    }
+    assert.ok(file.kind === 'pattern');
+    const content = 'name: x\nversion: 1.5.0 # kept\nother: 1.5.0\n';
+    assert.equal(
+      withNewVersion(content, file, '1.6.0'),
+      'name: x\nversion: 1.6.0 # kept\nother: 1.5.0\n',
+    );
+    assert.throws(() => withNewVersion('nothing here', file, '1.6.0'), InvalidConfigurationError);
+    assert.throws(() => withNewVersion('other: 1.6.0\n', file, '1.6.0'), InvalidConfigurationError);
+    assert.equal(withNewVersion('version: 1.6.0\n', file, '1.6.0'), 'version: 1.6.0\n');
   });
 });
 
@@ -376,6 +376,9 @@ describe('release documents', () => {
     assert.equal(notesOfPullRequest(body), '## 1.0.0\n\nText.\n');
     assert.equal(stateOfPullRequest('just text'), undefined);
     assert.equal(stateOfPullRequest(null), undefined);
+    assert.deepEqual(stateOfPullRequest('Text.\n\n<!-- release-autopilot: {"version":1} -->\n'), {
+      version: 1,
+    });
   });
 
   it('changes the fingerprint with anything the notes are written from', () => {
@@ -419,8 +422,11 @@ describe('release documents', () => {
 });
 
 describe('notes', () => {
-  const textOf = (notes: ReturnType<typeof writtenNotes>, source = sourceOf(), yaml?: string) =>
-    composedNotes(notes, source, english(yaml))[0].text;
+  const textOf = (
+    notes: ReturnType<typeof writtenNotes>,
+    source = sourceOf(),
+    yaml?: string,
+  ): string => itemAt(composedNotes(notes, source, english(yaml)), 0).text;
 
   it('groups the entries under the sections, in order, with links', () => {
     const text = textOf(
@@ -470,7 +476,7 @@ describe('notes', () => {
       configuration,
     );
     assert.match(notes[0].text, /### Correções\n\n- Corrigido\./);
-    assert.match(notes[1].text, /### Bug fixes\n\n- Fixed\./);
+    assert.match(itemAt(notes, 1).text, /### Bug fixes\n\n- Fixed\./);
   });
 
   it('rejects what must not reach a release', () => {
@@ -478,7 +484,7 @@ describe('notes', () => {
       notes: ReturnType<typeof writtenNotes>,
       source = sourceOf(),
       yaml?: string,
-    ) => {
+    ): void => {
       assert.throws(() => textOf(notes, source, yaml), RejectedNotesError);
     };
     rejected(writtenNotes(writtenEntry('added', 'See https://evil.test')));
@@ -579,8 +585,8 @@ describe('release commits', () => {
 
   it('bounds what goes to the model and reads the priority files in full', () => {
     const commit = releaseCommitOf(details, false, english('priority_paths: [docs/]'));
-    assert.equal(commit.files[0].path, 'docs/important.md');
-    assert.equal(commit.files[0].patch.length, 5_000);
+    assert.equal(itemAt(commit.files, 0).path, 'docs/important.md');
+    assert.equal(itemAt(commit.files, 0).patch.length, 5_000);
     assert.equal(commit.files.find((file) => file.path === 'src/a.ts')?.patch.length, 4_000);
     assert.equal(commit.files.find((file) => file.path === 'uv.lock')?.patch, '');
     assert.equal(commit.pull_request_description.length, 6_000);
