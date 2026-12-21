@@ -15,5 +15,9 @@ export async function collectReleaseSource(
     const details = await reader.commitDetails(commit.sha)
     releaseCommits.push(releaseCommitOf(details, commit.isBreaking, configuration))
   }
-  return { commits: releaseCommits, repository: reader.repository }
+
+  return {
+commits: releaseCommits,
+repository: reader.repository
+}
 }

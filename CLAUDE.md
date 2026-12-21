@@ -32,7 +32,9 @@ nothing here calls its write paths (`createPullRequests`, `createReleases`).
 
 ## Verifying a change
 
-- `npx eslint`, `npm test` (type check, tests and coverage). The tests run the real
+- `npm run lint` (type check, oxlint with the `base` preset of `@roquerodrigo/lint-config`
+  and `prettier --check`) fixes nothing; `npm run format` applies the fixes.
+- `npm test` runs the type check, the tests and the coverage gate. The tests run the real
   adapters against `tests/fake-github.ts` and `tests/fake-claude.ts`; coverage only
   counts files the tests load, so a new adapter needs a test that reaches it.
 - Never commit `dist/`. The action runs the bundle at its tag, and only the release pull
@@ -42,4 +44,6 @@ nothing here calls its write paths (`createPullRequests`, `createReleases`).
   committed one, so a fix to the release logic can release itself.
 - `npm run build:package` builds the npm package into `lib/`. `self-release.yml`
   publishes it at each release through trusted publishing.
-- `eslint --fix` sorts object keys: never rely on the order of a literal's keys.
+- `npm run format` sorts object keys: never rely on the order of a literal's keys.
+- `src/infrastructure/default-notes-prompt.md` is sent to the model as it is written, so it
+  stays out of Prettier.

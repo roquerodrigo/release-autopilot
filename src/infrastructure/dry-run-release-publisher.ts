@@ -15,6 +15,7 @@ export class DryRunReleasePublisher implements ReleasePublisher {
 
   async createRelease({ body, tag, targetSha }: { body: string, tag: string, targetSha: string }): Promise<boolean> {
     this.reporter.info(`Dry run: would publish ${tag} at ${targetSha}\n\n${body}`)
+
     return false
   }
 
@@ -29,6 +30,12 @@ export class DryRunReleasePublisher implements ReleasePublisher {
   async writePullRequest(draft: ReleasePullRequestDraft, open: ReleasePullRequest | undefined): Promise<ReleasePullRequest> {
     const paths = draft.changes.map((change) => change.path).join(', ')
     this.reporter.info(`Dry run: would write "${draft.title}" changing ${paths}\n\n${draft.body}`)
-    return open ?? { body: draft.body, mergeCommitSha: null, number: 0, url: '' }
+
+    return open ?? {
+body: draft.body,
+mergeCommitSha: null,
+number: 0,
+url: ''
+}
   }
 }

@@ -20,12 +20,16 @@ export class PreviewPastRelease {
     const releasedSha = await this.reader.firstParentOf(releaseTag)
     const { configuration } = await projectSnapshotAt(this.reader, releasedSha)
     const commits = await this.reader.commitsBetween(previousTag, releasedSha)
-    const planned = commits.map(({ message, sha }) => ({ isBreaking: isBreakingCommit(message), sha }))
+    const planned = commits.map(({ message, sha }) => ({
+isBreaking: isBreakingCommit(message),
+sha
+}))
     const source = await collectReleaseSource(this.reader, planned, configuration)
     const { notes, written } = await acceptedNotesOf(this.author, source, configuration, this.reporter, { forced: false })
     if (written.entries.length === 0) {
       return `# ${this.reader.repository}\n\nNothing relevant, so no release would open.\n`
     }
+
     return notes
       .map(({ changelog, text }) => `# ${this.reader.repository} (${changelog.language})\n\n${text}`)
       .join('\n')

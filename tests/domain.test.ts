@@ -12,7 +12,7 @@ import { declaredVersionFile, withNewVersion } from '../src/domain/version-file.
 import { writtenEntry, writtenNotes } from './support.ts'
 
 const english = (yaml?: string) => ProjectConfiguration.parse(yaml, 'en')
-const invalid = (yaml: string) => assert.throws(() => english(yaml), InvalidConfigurationError)
+const invalid = (yaml: string) =>{  assert.throws(() => english(yaml), InvalidConfigurationError); }
 const sourceOf = (...commits: Partial<ReleaseSource['commits'][number]>[]): ReleaseSource => ({
   commits: commits.map((commit) => ({
     files: [],
@@ -138,7 +138,10 @@ changelogs:
     invalid('language: es\n')
     invalid('support: false\nlanguage: es\nsections:\n  added: Novedades\n')
     const single = english('support: false\nlanguage: es\nsections:\n  breaking: Rotura\n  added: Novedades\n')
-    assert.deepEqual(single.primary.sectionTitles, { added: 'Novedades', breaking: 'Rotura' })
+    assert.deepEqual(single.primary.sectionTitles, {
+added: 'Novedades',
+breaking: 'Rotura'
+})
     assert.equal(single.primary.path, 'CHANGELOG.md')
   })
 
@@ -205,7 +208,10 @@ version_files:
 
 describe('version files', () => {
   it('infers the format from the extension', () => {
-    assert.deepEqual(declaredVersionFile({ json_path: '$.v', path: 'a/b.json' }), {
+    assert.deepEqual(declaredVersionFile({
+json_path: '$.v',
+path: 'a/b.json'
+}), {
       format: 'json',
       jsonPath: '$.v',
       kind: 'structured',
@@ -216,10 +222,23 @@ describe('version files', () => {
   it('needs exactly one way of finding the version', () => {
     for (const declared of [
       { path: 'a.json' },
-      { json_path: '$.v', path: 'a.json', pattern: 'v(.*)' },
-      { json_path: '$.v', path: 'a.md' },
-      { path: 'a.md', pattern: 'no group' },
-      { path: 'a.md', pattern: '(' },
+      {
+json_path: '$.v',
+path: 'a.json',
+pattern: 'v(.*)'
+},
+      {
+json_path: '$.v',
+path: 'a.md'
+},
+      {
+path: 'a.md',
+pattern: 'no group'
+},
+      {
+path: 'a.md',
+pattern: '('
+},
       {},
     ]) {
       assert.throws(() => declaredVersionFile(declared), InvalidConfigurationError)
@@ -227,7 +246,10 @@ describe('version files', () => {
   })
 
   it('replaces the capture itself, not the first text that looks like it', () => {
-    const file = declaredVersionFile({ path: 'a.md', pattern: '^v\\d\\.\\d (\\d)' })
+    const file = declaredVersionFile({
+path: 'a.md',
+pattern: '^v\\d\\.\\d (\\d)'
+})
     assert.equal(file.kind, 'pattern')
     if (file.kind === 'pattern') {
       assert.equal(withNewVersion('v1.1 1\n', file, '2.0.0'), 'v1.1 2.0.0\n')
@@ -235,7 +257,10 @@ describe('version files', () => {
   })
 
   it('replaces only the captured version and keeps the rest of the line', () => {
-    const file = declaredVersionFile({ path: 'SKILL.md', pattern: '^version: (\\S+)' })
+    const file = declaredVersionFile({
+path: 'SKILL.md',
+pattern: '^version: (\\S+)'
+})
     assert.equal(file.kind, 'pattern')
     if (file.kind === 'pattern') {
       const content = 'name: x\nversion: 1.5.0 # kept\nother: 1.5.0\n'
@@ -251,10 +276,16 @@ describe('release documents', () => {
   it('writes the heading with the comparison when there is a previous tag', () => {
     const today = new Date('2026-11-02T12:00:00Z')
     assert.equal(
-      releaseHeading('o/r', { previousTag: 'v1.0.0', version: '1.1.0' }, today),
+      releaseHeading('o/r', {
+previousTag: 'v1.0.0',
+version: '1.1.0'
+}, today),
       '## [1.1.0](https://github.com/o/r/compare/v1.0.0...v1.1.0) (2026-11-02)',
     )
-    assert.equal(releaseHeading('o/r', { previousTag: undefined, version: '1.0.0' }, today), '## 1.0.0 (2026-11-02)')
+    assert.equal(releaseHeading('o/r', {
+previousTag: undefined,
+version: '1.0.0'
+}, today), '## 1.0.0 (2026-11-02)')
   })
 
   it('starts a changelog that does not exist', () => {
@@ -274,21 +305,44 @@ describe('release documents', () => {
   })
 
   it('keeps the release state out of the published notes', () => {
-    const body = pullRequestBodyOf('## 1.0.0\n\nText.\n', { fingerprint: 'abc', version: '1.0.0' })
-    assert.deepEqual(stateOfPullRequest(body), { fingerprint: 'abc', version: '1.0.0' })
+    const body = pullRequestBodyOf('## 1.0.0\n\nText.\n', {
+fingerprint: 'abc',
+version: '1.0.0'
+})
+    assert.deepEqual(stateOfPullRequest(body), {
+fingerprint: 'abc',
+version: '1.0.0'
+})
     assert.equal(notesOfPullRequest(body), '## 1.0.0\n\nText.\n')
     assert.equal(stateOfPullRequest('just text'), undefined)
     assert.equal(stateOfPullRequest(null), undefined)
   })
 
   it('changes the fingerprint with anything the notes are written from', () => {
-    const base = { commitShas: ['a'], configuration: 'x', hacsManifest: undefined, version: '1.0.0' }
+    const base = {
+commitShas: ['a'],
+configuration: 'x',
+hacsManifest: undefined,
+version: '1.0.0'
+}
     const fingerprint = notesFingerprint(base)
     assert.equal(notesFingerprint({ ...base }), fingerprint)
-    assert.notEqual(notesFingerprint({ ...base, commitShas: ['a', 'b'] }), fingerprint)
-    assert.notEqual(notesFingerprint({ ...base, configuration: 'y' }), fingerprint)
-    assert.notEqual(notesFingerprint({ ...base, hacsManifest: '{}' }), fingerprint)
-    assert.notEqual(notesFingerprint({ ...base, version: '2.0.0' }), fingerprint)
+    assert.notEqual(notesFingerprint({
+...base,
+commitShas: ['a', 'b']
+}), fingerprint)
+    assert.notEqual(notesFingerprint({
+...base,
+configuration: 'y'
+}), fingerprint)
+    assert.notEqual(notesFingerprint({
+...base,
+hacsManifest: '{}'
+}), fingerprint)
+    assert.notEqual(notesFingerprint({
+...base,
+version: '2.0.0'
+}), fingerprint)
   })
 })
 
@@ -305,14 +359,31 @@ describe('notes', () => {
   })
 
   it('writes the title above the summary', () => {
-    const notes = { ...writtenNotes(writtenEntry('added', 'Added.')), summary: { en: 'Headline.' }, title: { en: 'The Title' } }
+    const notes = {
+...writtenNotes(writtenEntry('added', 'Added.')),
+summary: { en: 'Headline.' },
+title: { en: 'The Title' }
+}
     assert.equal(textOf(notes, sourceOf(), 'title: true'), '**The Title**\n\nHeadline.\n\n### New features\n\n- Added.\n')
   })
 
   it('writes each language in its own changelog', () => {
     const configuration = english('changelogs:\n  - language: pt-BR\n  - language: en\n    path: b.md\n')
     const notes = composedNotes(
-      { entries: [{ category: 'fixed', pull_requests: [], text: { 'en': 'Fixed.', 'pt-BR': 'Corrigido.' } }], summary: { 'en': '', 'pt-BR': '' } },
+      {
+entries: [{
+category: 'fixed',
+pull_requests: [],
+text: {
+'en': 'Fixed.',
+'pt-BR': 'Corrigido.'
+}
+}],
+summary: {
+'en': '',
+'pt-BR': ''
+}
+},
       sourceOf(),
       configuration,
     )
@@ -321,8 +392,8 @@ describe('notes', () => {
   })
 
   it('rejects what must not reach a release', () => {
-    const rejected = (notes: ReturnType<typeof writtenNotes>, source = sourceOf(), yaml?: string) =>
-      assert.throws(() => textOf(notes, source, yaml), RejectedNotesError)
+    const rejected = (notes: ReturnType<typeof writtenNotes>, source = sourceOf(), yaml?: string) =>{ 
+      assert.throws(() => textOf(notes, source, yaml), RejectedNotesError); }
     rejected(writtenNotes(writtenEntry('added', 'See https://evil.test')))
     rejected(writtenNotes(writtenEntry('added', '![image](x)')))
     rejected(writtenNotes(writtenEntry('added', '<details>hidden')))
@@ -332,7 +403,10 @@ describe('notes', () => {
     rejected(writtenNotes(writtenEntry('added', 'Left **open')), sourceOf(), 'bold_entries: true')
     rejected(writtenNotes(writtenEntry('added', 'Text.')), sourceOf({ is_breaking: true }))
     rejected(writtenNotes(), sourceOf({ is_breaking: true }))
-    rejected({ ...writtenNotes(writtenEntry('added', 'Text.')), title: { en: '**Bold**' } })
+    rejected({
+...writtenNotes(writtenEntry('added', 'Text.')),
+title: { en: '**Bold**' }
+})
   })
 
   it('writes a mention as code, so it notifies nobody', () => {
@@ -364,12 +438,31 @@ describe('release commits', () => {
   const details = {
     authorLogin: 'someone',
     files: [
-      { additions: 1, deletions: 0, patch: 'x'.repeat(5_000), path: 'src/a.ts' },
-      { additions: 1, deletions: 0, patch: 'lock', path: 'uv.lock' },
-      { additions: 1, deletions: 0, patch: 'y'.repeat(5_000), path: 'docs/important.md' },
+      {
+additions: 1,
+deletions: 0,
+patch: 'x'.repeat(5_000),
+path: 'src/a.ts'
+},
+      {
+additions: 1,
+deletions: 0,
+patch: 'lock',
+path: 'uv.lock'
+},
+      {
+additions: 1,
+deletions: 0,
+patch: 'y'.repeat(5_000),
+path: 'docs/important.md'
+},
     ],
     message: 'feat: x',
-    pullRequest: { body: 'z'.repeat(7_000), number: 3, title: 'Title' },
+    pullRequest: {
+body: 'z'.repeat(7_000),
+number: 3,
+title: 'Title'
+},
   }
 
   it('bounds what goes to the model and reads the priority files in full', () => {
@@ -382,7 +475,10 @@ describe('release commits', () => {
   })
 
   it('reads no patch and no description from a bot', () => {
-    const commit = releaseCommitOf({ ...details, authorLogin: 'dependabot[bot]' }, false, english('priority_paths: [docs/]'))
+    const commit = releaseCommitOf({
+...details,
+authorLogin: 'dependabot[bot]'
+}, false, english('priority_paths: [docs/]'))
     assert.ok(commit.files.every((file) => file.patch === ''))
     assert.equal(commit.pull_request_description, '')
     assert.equal(commit.pull_request_title, 'Title')

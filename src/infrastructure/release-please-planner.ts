@@ -21,7 +21,10 @@ class CommitCapture {
   previousTag: string | undefined
   // The engine walks the history newest first, and the notes read commits in the order they were made.
   get commits(): PlannedCommit[] {
-    return this.rawCommits.map(({ sha }) => ({ isBreaking: this.breakingShas.has(sha), sha })).toReversed()
+    return this.rawCommits.map(({ sha }) => ({
+isBreaking: this.breakingShas.has(sha),
+sha
+})).toReversed()
   }
 
   private breakingShas = new Set<string>()
@@ -31,6 +34,7 @@ class CommitCapture {
   async buildNotes(parsedCommits: ConventionalCommit[], options: BuildNotesOptions): Promise<string> {
     this.previousTag = options.previousTag
     this.breakingShas = new Set(parsedCommits.filter((commit) => commit.breaking).map((commit) => commit.sha))
+
     // The engine takes a result of a single line as nothing worth a release.
     return `${options.version}\n\nplanned`
   }
@@ -39,6 +43,7 @@ class CommitCapture {
   // conventional and repeats the ones with footers, so only this hook sees them as they are.
   async preconfigure<Strategies>(strategies: Strategies, commitsByPath: Record<string, Commit[]>): Promise<Strategies> {
     this.rawCommits = Object.values(commitsByPath).flat()
+
     return strategies
   }
 
@@ -60,8 +65,14 @@ export class ReleasePleasePlanner implements ReleasePlanner {
     this.repository = repository
     this.token = token
     this.fetchImplementation = fetchImplementation
-    const log = (message: unknown) => reporter.info(`engine: ${String(message)}`)
-    setLogger({ debug() {}, error: log, info() {}, trace() {}, warn() {} })
+    const log = (message: unknown) =>{  reporter.info(`engine: ${String(message)}`); }
+    setLogger({
+debug() {},
+error: log,
+info() {},
+trace() {},
+warn() {}
+})
   }
 
   async plan(request: ReleasePlanRequest): Promise<ReleasePlan | undefined> {
@@ -69,12 +80,18 @@ export class ReleasePleasePlanner implements ReleasePlanner {
     const capture = new CommitCapture()
     registerChangelogNotes(COMMIT_CAPTURE, () => capture)
     registerPlugin(COMMIT_CAPTURE, () => capture as unknown as ReturnType<PluginBuilder>)
-    const github = await GitHub.create({ fetch: this.fetchImplementation, owner, repo, token: this.token })
+    const github = await GitHub.create({
+fetch: this.fetchImplementation,
+owner,
+repo,
+token: this.token
+})
     const manifest = await Manifest.fromConfig(github, request.branch, releaserConfig(repo, request), { plugins: [COMMIT_CAPTURE] })
     const [candidate] = await manifest.buildPullRequests()
     if (!candidate?.version) {
       return undefined
     }
+
     return {
       commits: capture.commits,
       fileChanges: await fileChanges(github, request.branch, candidate),
@@ -108,7 +125,11 @@ async function fileChange(
   if (!takesVersion(update, current, version)) {
     throw new Error(`${update.path} did not take the version ${version}, so its selector matches nothing`)
   }
-  return { content: update.updater.updateContent(current), path: update.path }
+
+  return {
+content: update.updater.updateContent(current),
+path: update.path
+}
 }
 
 async function fileChanges(
@@ -119,6 +140,7 @@ async function fileChanges(
   const version = candidate.version!.toString()
   const updates = candidate.updates.filter((update) => update.path !== UNWRITTEN_MANIFEST)
   const changes = await Promise.all(updates.map((update) => fileChange(github, branch, update, version)))
+
   return changes.filter((change) => change !== undefined)
 }
 

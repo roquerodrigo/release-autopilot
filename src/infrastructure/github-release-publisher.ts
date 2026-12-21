@@ -27,8 +27,15 @@ export class GitHubReleasePublisher implements ReleasePublisher {
   }
 
   async closePullRequest(pullRequest: ReleasePullRequest, branch: string): Promise<void> {
-    await this.octokit.pulls.update({ ...this.target(), pull_number: pullRequest.number, state: 'closed' })
-    await this.octokit.git.deleteRef({ ...this.target(), ref: `heads/${releaseBranchOf(branch)}` })
+    await this.octokit.pulls.update({
+...this.target(),
+pull_number: pullRequest.number,
+state: 'closed'
+})
+    await this.octokit.git.deleteRef({
+...this.target(),
+ref: `heads/${releaseBranchOf(branch)}`
+})
     this.reporter.info(`Closed ${pullRequest.url}, since there is nothing left to release`)
   }
 
@@ -40,6 +47,7 @@ export class GitHubReleasePublisher implements ReleasePublisher {
       tag_name: tag,
       target_commitish: targetSha,
     })
+
     return true
   }
 
@@ -48,11 +56,13 @@ export class GitHubReleasePublisher implements ReleasePublisher {
     const merged = pullRequests
       .filter((pullRequest) => pullRequest.merged_at)
       .sort((first, second) => second.merged_at!.localeCompare(first.merged_at!))
+
     return merged[0] && toReleasePullRequest(merged[0])
   }
 
   async findOpenPullRequest(branch: string): Promise<ReleasePullRequest | undefined> {
     const [open] = await this.pullRequestsFrom(branch, 'open')
+
     return open && toReleasePullRequest(open)
   }
 
@@ -75,6 +85,7 @@ export class GitHubReleasePublisher implements ReleasePublisher {
     const pullRequest = toReleasePullRequest(data)
     const paths = draft.changes.map((change) => change.path).join(', ')
     this.reporter.info(`${open ? 'Updated' : 'Opened'} ${pullRequest.url}, "${draft.title}", changing ${paths}`)
+
     return pullRequest
   }
 
@@ -95,13 +106,19 @@ export class GitHubReleasePublisher implements ReleasePublisher {
       parents: [draft.headParentSha],
       tree: tree.sha,
     })
+
     return commit.sha
   }
 
   private async pointBranchAt(branch: string, sha: string, exists: boolean): Promise<void> {
     if (!exists) {
       try {
-        await this.octokit.git.createRef({ ...this.target(), ref: `refs/heads/${branch}`, sha })
+        await this.octokit.git.createRef({
+...this.target(),
+ref: `refs/heads/${branch}`,
+sha
+})
+
         return
       } catch (error) {
         // A closed pull request can leave its branch behind, and then it is simply overwritten.
@@ -110,7 +127,12 @@ export class GitHubReleasePublisher implements ReleasePublisher {
         }
       }
     }
-    await this.octokit.git.updateRef({ ...this.target(), force: true, ref: `heads/${branch}`, sha })
+    await this.octokit.git.updateRef({
+...this.target(),
+force: true,
+ref: `heads/${branch}`,
+sha
+})
   }
 
   private async pullRequestsFrom(branch: string, state: 'closed' | 'open'): Promise<GitHubPullRequest[]> {
@@ -123,11 +145,15 @@ export class GitHubReleasePublisher implements ReleasePublisher {
       sort: 'updated',
       state,
     })
+
     return data
   }
 
   private target() {
-    return { owner: this.owner, repo: this.repo }
+    return {
+owner: this.owner,
+repo: this.repo
+}
   }
 }
 

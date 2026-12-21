@@ -68,6 +68,7 @@ export class ProjectConfiguration {
     if (unknownFields.length > 0) {
       throw new InvalidConfigurationError(`unknown fields: ${unknownFields.join(', ')}`)
     }
+
     return new ProjectConfiguration(declared, defaultLanguage)
   }
 
@@ -77,6 +78,7 @@ export class ProjectConfiguration {
 
   supportSection(repository: string): string | undefined {
     const owner = repository.split('/')[0]
+
     return this.support?.replaceAll('{url}', `https://github.com/sponsors/${owner}`)
   }
 }
@@ -86,6 +88,7 @@ export function languageDeclaredBy(hacsManifest: string | undefined): string {
   const countries: unknown[] = Array.isArray(country) ? country : [country]
   const languages = new Set(countries.map(languageSpokenIn))
   const [language] = languages
+
   return languages.size === 1 && language ? language : DEFAULT_LANGUAGE
 }
 
@@ -109,15 +112,20 @@ function booleanOf(value: unknown, name: string): boolean {
   if (value !== undefined && typeof value !== 'boolean') {
     throw new InvalidConfigurationError(`${name} is not true or false`)
   }
+
   return value ?? false
 }
 
 function changelogsOf(declared: Record<string, unknown>, defaultLanguage: string): ChangelogTarget[] {
   const entries = declared.changelogs === undefined ?
-      [{ language: declared.language ?? defaultLanguage, sections: declared.sections }] :
+      [{
+language: declared.language ?? defaultLanguage,
+sections: declared.sections
+}] :
       declaredChangelogs(declared)
   const [primary, ...translations] = entries.map((entry) => ChangelogTarget.declaredBy(entry))
   assertConsistent(primary, translations)
+
   return [primary.withPathWhenMissing(DEFAULT_CHANGELOG_PATH), ...translations]
 }
 
@@ -129,6 +137,7 @@ function declaredChangelogs(declared: Record<string, unknown>): unknown[] {
   if (entries.length === 0) {
     throw new InvalidConfigurationError('changelogs is empty')
   }
+
   return entries
 }
 
@@ -148,6 +157,7 @@ function effortOf(value: unknown): NotesEffort {
   if (!effort) {
     throw new InvalidConfigurationError(`effort must be one of: ${EFFORTS.join(', ')}`)
   }
+
   return effort
 }
 
@@ -158,6 +168,7 @@ function initialVersionOf(value: unknown): string | undefined {
   if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value)) {
     throw new InvalidConfigurationError('initial_version is not a version')
   }
+
   return value
 }
 
@@ -167,6 +178,7 @@ function languageSpokenIn(country: unknown): string | undefined {
   }
   try {
     const locale = new Intl.Locale('und', { region: country }).maximize()
+
     return builtInLanguageOf(`${locale.language}-${locale.region}`)
   } catch {
     return undefined
@@ -180,6 +192,7 @@ function listOf(value: unknown, name: string): unknown[] {
   if (!Array.isArray(value)) {
     throw new InvalidConfigurationError(`${name} is not a list`)
   }
+
   return value
 }
 
@@ -187,6 +200,7 @@ function modelOf(value: unknown): string {
   if (value !== undefined && !isFilledText(value)) {
     throw new InvalidConfigurationError('model is not text')
   }
+
   return value ?? DEFAULT_MODEL
 }
 
@@ -198,6 +212,7 @@ function parsedYaml(text: string | undefined): Record<string, unknown> {
   if (!isRecord(document)) {
     throw new InvalidConfigurationError(`${CONFIGURATION_PATH} is not a map of fields`)
   }
+
   return document
 }
 
@@ -205,6 +220,7 @@ function promptOf(value: unknown): string {
   if (value !== undefined && typeof value !== 'string') {
     throw new InvalidConfigurationError('prompt is not text')
   }
+
   return (value ?? '').trim()
 }
 
@@ -219,6 +235,7 @@ function supportOf(declared: unknown, language: string): string | undefined {
   if (text === undefined) {
     throw new InvalidConfigurationError(`${language} has no built-in support section, so support must be a text or false`)
   }
+
   return text
 }
 
@@ -227,5 +244,6 @@ function textsOf(value: unknown, name: string): string[] {
   if (!texts.every(isFilledText)) {
     throw new InvalidConfigurationError(`${name} is not a list of text`)
   }
+
   return texts
 }

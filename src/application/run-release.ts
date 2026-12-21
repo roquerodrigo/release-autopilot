@@ -16,12 +16,19 @@ export async function runRelease(
 ): Promise<ReleaseOutcome> {
   const published = await publishMerged.run(branch)
   try {
-    return { published, pullRequest: await prepare.run(branch, demand) }
+    return {
+published,
+pullRequest: await prepare.run(branch, demand)
+}
   } catch (error) {
     if (!published) {
       throw error
     }
     reporter.warning(`The next release pull request waits for the next run: ${String(error)}`)
-    return { published, pullRequest: undefined }
+
+    return {
+published,
+pullRequest: undefined
+}
   }
 }

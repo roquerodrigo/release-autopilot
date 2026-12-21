@@ -25,8 +25,8 @@ export interface ReleaseAutopilotOptions {
 }
 
 const consoleReporter: Reporter = {
-  info: (message) => console.info(message),
-  warning: (message) => console.warn(message),
+  info: (message) =>{  console.info(message); },
+  warning: (message) =>{  console.warn(message); },
 }
 
 export class ReleaseAutopilot {
@@ -47,10 +47,18 @@ export class ReleaseAutopilot {
     }
     this.options = options
     this.reporter = options.reporter ?? consoleReporter
-    this.author = new ClaudeNotesAuthor(new Anthropic({ apiKey: options.anthropicApiKey, fetch: options.fetch }), this.reporter)
+    this.author = new ClaudeNotesAuthor(new Anthropic({
+apiKey: options.anthropicApiKey,
+fetch: options.fetch
+}), this.reporter)
     this.octokit = new Octokit({
       auth: options.token,
-      log: { debug() {}, error() {}, info() {}, warn() {} },
+      log: {
+debug() {},
+error() {},
+info() {},
+warn() {}
+},
       request: { fetch: options.fetch },
     })
     this.reader = new GitHubRepositoryReader(this.octokit, options.repository)
@@ -67,6 +75,7 @@ export class ReleaseAutopilot {
         new DryRunReleasePublisher(actualPublisher, this.reporter) :
       actualPublisher
     const branch = await this.reader.defaultBranch()
+
     return runRelease(
       branch,
       new PublishMergedRelease(this.reader, publisher, this.reporter),

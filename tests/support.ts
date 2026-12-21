@@ -30,6 +30,7 @@ export class FixedAuthor implements NotesAuthor {
     if (answer instanceof Error) {
       throw answer
     }
+
     return answer
   }
 }
@@ -44,6 +45,7 @@ export class FixedPlanner implements ReleasePlanner {
 
   async plan(request: Parameters<ReleasePlanner['plan']>[0]): Promise<ReleasePlan | undefined> {
     this.requests.push(request)
+
     return this.plan_
   }
 }
@@ -110,6 +112,7 @@ export class RecordingPublisher implements ReleasePublisher {
 
   async createRelease(release: { body: string, tag: string, targetSha: string }): Promise<boolean> {
     this.releases.push(release)
+
     return true
   }
 
@@ -123,7 +126,13 @@ export class RecordingPublisher implements ReleasePublisher {
 
   async writePullRequest(draft: ReleasePullRequestDraft, open: ReleasePullRequest | undefined): Promise<ReleasePullRequest> {
     this.written.push(draft)
-    return open ?? { body: draft.body, mergeCommitSha: null, number: 7, url: 'https://example.test/pull/7' }
+
+    return open ?? {
+body: draft.body,
+mergeCommitSha: null,
+number: 7,
+url: 'https://example.test/pull/7'
+}
   }
 }
 
@@ -141,9 +150,22 @@ export class RecordingReporter implements Reporter {
 }
 
 export function writtenEntry(category: string, text: string, pullRequests: number[] = []) {
-  return { category, pull_requests: pullRequests, text: { 'en': text, 'pt-BR': text } }
+  return {
+category,
+pull_requests: pullRequests,
+text: {
+'en': text,
+'pt-BR': text
+}
+}
 }
 
 export function writtenNotes(...entries: ReturnType<typeof writtenEntry>[]): WrittenNotes {
-  return { entries, summary: { 'en': '', 'pt-BR': '' } }
+  return {
+entries,
+summary: {
+'en': '',
+'pt-BR': ''
+}
+}
 }

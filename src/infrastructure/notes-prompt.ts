@@ -35,6 +35,7 @@ export function outputSchema(configuration: ProjectConfiguration): Record<string
     type: 'object',
   }
   const titled = configuration.title ? { title: localizedText } : {}
+
   return {
     additionalProperties: false,
     properties: {
@@ -43,8 +44,14 @@ export function outputSchema(configuration: ProjectConfiguration): Record<string
         items: {
           additionalProperties: false,
           properties: {
-            category: { enum: Object.keys(configuration.primary.sectionTitles), type: 'string' },
-            pull_requests: { items: { type: 'integer' }, type: 'array' },
+            category: {
+enum: Object.keys(configuration.primary.sectionTitles),
+type: 'string'
+},
+            pull_requests: {
+items: { type: 'integer' },
+type: 'array'
+},
             text: localizedText,
           },
           required: ['category', 'text', 'pull_requests'],
@@ -66,6 +73,7 @@ export function systemPrompt(configuration: ProjectConfiguration, demand: Releas
   const sections = Object.entries(configuration.primary.sectionTitles)
     .map(([section, title]) => `- \`${section}\`: ${title}`)
     .join('\n')
+
   return `${configuration.prompt || DEFAULT_PROMPT.trim()}
 
 You receive every commit since the last release, whatever its type, in the order they were made, oldest first: messages, pull request titles and descriptions, and patches.
@@ -87,6 +95,7 @@ export function userMessage(source: ReleaseSource, configuration: ProjectConfigu
     .map((language) => `\`${language}\` (${LANGUAGE_NAMES.of(language)})`)
     .join(', ')
   const texts = configuration.title ? '`title`, `summary`' : '`summary`'
+
   return `Write ${texts} and every \`text\` once for each of these languages, keyed by its tag, saying the same thing in each: ${languages}.
 
 <release_data>

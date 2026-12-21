@@ -35,6 +35,7 @@ export class VersionFileDetector {
     if (missing.length > 0) {
       throw new InvalidConfigurationError(`version files that do not exist: ${missing.join(', ')}`)
     }
+
     return [...detected.filter((file) => !declaredPaths.has(file.path)), ...configuration.versionFiles]
   }
 
@@ -49,6 +50,7 @@ export class VersionFileDetector {
     const lockFiles = paths.has('package-lock.json') ?
         [structuredJson('package-lock.json', '$.version'), structuredJson('package-lock.json', '$.packages[\'\'].version')] :
         []
+
     return [structuredJson('package.json', '$.version'), ...lockFiles]
   }
 
@@ -64,14 +66,25 @@ export class VersionFileDetector {
     const lockFile = paths.has('uv.lock') && lockedName ?
         [structuredToml('uv.lock', `$.package[?(@.name.value=="${lockedName}")].version`)] :
         []
+
     return [structuredToml('pyproject.toml', '$.project.version'), ...lockFile]
   }
 }
 
 function structuredJson(path: string, jsonPath: string): VersionFile {
-  return { format: 'json', jsonPath, kind: 'structured', path }
+  return {
+format: 'json',
+jsonPath,
+kind: 'structured',
+path
+}
 }
 
 function structuredToml(path: string, jsonPath: string): VersionFile {
-  return { format: 'toml', jsonPath, kind: 'structured', path }
+  return {
+format: 'toml',
+jsonPath,
+kind: 'structured',
+path
+}
 }

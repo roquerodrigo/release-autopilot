@@ -51,6 +51,7 @@ export function releaseCommitOf(
   configuration: ProjectConfiguration,
 ): ReleaseCommit {
   const writtenByBot = isBot(details.authorLogin)
+
   return {
     files: boundedFiles(details.files, writtenByBot, configuration),
     is_breaking: isBreaking,
@@ -71,6 +72,7 @@ function boundedFiles(
   let remaining = writtenByBot ? 0 : MAXIMUM_PATCH_CHARACTERS_PER_COMMIT
   const priorityFirst = [...files].sort((first, second) =>
     Number(configuration.isPriority(second.path)) - Number(configuration.isPriority(first.path)))
+
   return priorityFirst.map((file) => {
     const isGenerated = GENERATED_FILES.some((generated) => file.path.endsWith(generated))
     let patch = isGenerated ? '' : file.patch
@@ -80,7 +82,11 @@ function boundedFiles(
     } else if (writtenByBot) {
       patch = ''
     }
-    return { ...file, patch }
+
+    return {
+...file,
+patch
+}
   })
 }
 
