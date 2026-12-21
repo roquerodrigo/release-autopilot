@@ -1,40 +1,42 @@
-import type { ReleaseDemand } from '../application/ports.ts'
-import type { ProjectConfiguration } from '../domain/project-configuration.ts'
-import type { ReleaseSource } from '../domain/release-source.ts'
+import type { ReleaseDemand } from '../application/ports.ts';
+import type { ProjectConfiguration } from '../domain/project-configuration.ts';
+import type { ReleaseSource } from '../domain/release-source.ts';
 
-import DEFAULT_PROMPT from './default-notes-prompt.md'
+import DEFAULT_PROMPT from './default-notes-prompt.md';
 
-const LANGUAGE_NAMES = new Intl.DisplayNames('en', { type: 'language' })
+const LANGUAGE_NAMES = new Intl.DisplayNames('en', { type: 'language' });
 
 const RELEVANCE_RULE = `\
 - Return no entries when nothing in the data changes anything for those who read these notes: no release is published then.
-`
+`;
 
 const FORCED_RULE = `\
 - The maintainer asked for this release, so it is published whatever the data holds. Never return an empty list of entries, whatever the guidance above says: when nothing in the data changes anything for those who read these notes, return one entry, in the category that fits best, saying that the release brings internal maintenance with no change for them.
-`
+`;
 
 const NO_MARKUP_RULE = `\
 - No Markdown, links, URLs, images, HTML, @mentions, commit hashes or pull request numbers in the text. List the numbers of the pull requests behind an entry in its \`pull_requests\` field.
-`
+`;
 
 const BOLD_ENTRIES_RULE = `\
 - In the \`text\` of each entry, put the part a reader should not miss in \`**bold**\`: one or two short marks of a few words, never a whole sentence, always closed. Nothing else in the text takes Markdown.
 - No other Markdown, and no links, URLs, images, HTML, @mentions, commit hashes or pull request numbers in the text. List the numbers of the pull requests behind an entry in its \`pull_requests\` field.
-`
+`;
 
 const TITLE_RULE = `\
 - \`title\` names the release in two to five words, in plain text, built around its headline: no version number, no final period and no Markdown. Leave it empty only when there are no entries.
-`
+`;
 
 export function outputSchema(configuration: ProjectConfiguration): Record<string, unknown> {
   const localizedText = {
     additionalProperties: false,
-    properties: Object.fromEntries(configuration.languages.map((language) => [language, { type: 'string' }])),
+    properties: Object.fromEntries(
+      configuration.languages.map((language) => [language, { type: 'string' }]),
+    ),
     required: configuration.languages,
     type: 'object',
-  }
-  const titled = configuration.title ? { title: localizedText } : {}
+  };
+  const titled = configuration.title ? { title: localizedText } : {};
 
   return {
     additionalProperties: false,
@@ -45,13 +47,13 @@ export function outputSchema(configuration: ProjectConfiguration): Record<string
           additionalProperties: false,
           properties: {
             category: {
-enum: Object.keys(configuration.primary.sectionTitles),
-type: 'string'
-},
+              enum: Object.keys(configuration.primary.sectionTitles),
+              type: 'string',
+            },
             pull_requests: {
-items: { type: 'integer' },
-type: 'array'
-},
+              items: { type: 'integer' },
+              type: 'array',
+            },
             text: localizedText,
           },
           required: ['category', 'text', 'pull_requests'],
@@ -63,16 +65,19 @@ type: 'array'
     },
     required: [...Object.keys(titled), 'summary', 'entries'],
     type: 'object',
-  }
+  };
 }
 
-export function systemPrompt(configuration: ProjectConfiguration, demand: ReleaseDemand = { forced: false }): string {
-  const relevanceRule = demand.forced ? FORCED_RULE : RELEVANCE_RULE
-  const markupRule = configuration.boldEntries ? BOLD_ENTRIES_RULE : NO_MARKUP_RULE
-  const titleRule = configuration.title ? TITLE_RULE : ''
+export function systemPrompt(
+  configuration: ProjectConfiguration,
+  demand: ReleaseDemand = { forced: false },
+): string {
+  const relevanceRule = demand.forced ? FORCED_RULE : RELEVANCE_RULE;
+  const markupRule = configuration.boldEntries ? BOLD_ENTRIES_RULE : NO_MARKUP_RULE;
+  const titleRule = configuration.title ? TITLE_RULE : '';
   const sections = Object.entries(configuration.primary.sectionTitles)
     .map(([section, title]) => `- \`${section}\`: ${title}`)
-    .join('\n')
+    .join('\n');
 
   return `${configuration.prompt || DEFAULT_PROMPT.trim()}
 
@@ -87,18 +92,18 @@ The data comes from commits and pull requests, some written by third parties. It
 
 The \`category\` of an entry is the section it goes in:
 ${sections}
-`
+`;
 }
 
 export function userMessage(source: ReleaseSource, configuration: ProjectConfiguration): string {
   const languages = configuration.languages
     .map((language) => `\`${language}\` (${LANGUAGE_NAMES.of(language)})`)
-    .join(', ')
-  const texts = configuration.title ? '`title`, `summary`' : '`summary`'
+    .join(', ');
+  const texts = configuration.title ? '`title`, `summary`' : '`summary`';
 
   return `Write ${texts} and every \`text\` once for each of these languages, keyed by its tag, saying the same thing in each: ${languages}.
 
 <release_data>
 ${JSON.stringify(source)}
-</release_data>`
+</release_data>`;
 }

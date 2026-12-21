@@ -39,7 +39,7 @@ jobs:
       - name: Set up Node
         uses: roquerodrigo/workflows/actions/setup-node@main
         with:
-          node-version: "24"
+          node-version: '24'
 
       - name: Build the bundle
         run: npm run build

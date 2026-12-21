@@ -62,7 +62,7 @@ jobs:
         if: steps.credentials.outputs.available == 'true'
         uses: roquerodrigo/workflows/actions/setup-node@main
         with:
-          node-version: "24"
+          node-version: '24'
 
       - name: Build the code under review
         if: steps.credentials.outputs.available == 'true'

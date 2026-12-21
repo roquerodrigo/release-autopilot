@@ -26,7 +26,7 @@ on:
         required: true
     outputs:
       released:
-        description: "\"true\" when this run published a release."
+        description: '"true" when this run published a release.'
         value: ${{ jobs.release.outputs.released }}
       tag:
         description: Tag published by this run, if any.

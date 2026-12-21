@@ -77,11 +77,11 @@ works once **Allow GitHub Actions to create and approve pull requests** is enabl
 the settings of the repository, under Actions, but its pushes trigger no workflows, so
 a release pull request opened with it runs no checks.
 
-| Output         | Meaning                                       |
-| -------------- | --------------------------------------------- |
-| `released`     | `"true"` when this run published a release    |
-| `tag`          | The tag published by this run, if any         |
-| `version`      | The version published by this run, if any     |
+| Output         | Meaning                                          |
+| -------------- | ------------------------------------------------ |
+| `released`     | `"true"` when this run published a release       |
+| `tag`          | The tag published by this run, if any            |
+| `version`      | The version published by this run, if any        |
 | `pull-request` | The URL of the open release pull request, if any |
 
 `dry-run: true` plans the release and writes its notes, printing what would change
@@ -109,30 +109,31 @@ GITHUB_TOKEN=... ANTHROPIC_API_KEY=... npx release-autopilot --repository owner/
 
 It prints the outcome as JSON, and its progress to the standard error:
 
+<!-- prettier-ignore -->
 ```json
 {"pullRequest":"https://github.com/owner/name/pull/7","released":false,"tag":null,"version":null}
 ```
 
-| Option                         | Meaning                                                   |
-| ------------------------------ | --------------------------------------------------------- |
-| `--repository <owner/name>`    | The repository to release. Defaults to `GITHUB_REPOSITORY` |
-| `--dry-run`                    | The same as `dry-run: true`                               |
-| `--force`                      | The same as `force: true`                                 |
+| Option                         | Meaning                                                          |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `--repository <owner/name>`    | The repository to release. Defaults to `GITHUB_REPOSITORY`       |
+| `--dry-run`                    | The same as `dry-run: true`                                      |
+| `--force`                      | The same as `force: true`                                        |
 | `--preview-previous-tag <tag>` | With `--preview-release-tag`, prints the notes of a past release |
-| `--preview-release-tag <tag>`  | The tag of the past release to preview                    |
+| `--preview-release-tag <tag>`  | The tag of the past release to preview                           |
 
 The token comes from `GITHUB_TOKEN`, or `GH_TOKEN`, and the key from
 `ANTHROPIC_API_KEY`. The package also exports the release as a library:
 
 ```ts
-import { ReleaseAutopilot } from 'release-autopilot'
+import { ReleaseAutopilot } from 'release-autopilot';
 
 const autopilot = new ReleaseAutopilot({
   anthropicApiKey: process.env.ANTHROPIC_API_KEY!,
   repository: 'owner/name',
   token: process.env.GITHUB_TOKEN!,
-})
-const { published, pullRequest } = await autopilot.release()
+});
+const { published, pullRequest } = await autopilot.release();
 ```
 
 `dryRun: true` changes nothing, `force: true` opens the pull request whatever the notes
@@ -163,13 +164,13 @@ A breaking commit always opens one.
 
 **The version files** are found on their own, and most projects declare none:
 
-| File                                   | Version                    |
-| -------------------------------------- | -------------------------- |
-| `custom_components/*/manifest.json`    | `version`                  |
-| `pyproject.toml`                       | `project.version`, unless it is dynamic |
-| `uv.lock`                              | The entry of the project   |
-| `package.json`, `package-lock.json`    | `version`                  |
-| `version.txt`                          | The whole file             |
+| File                                | Version                                 |
+| ----------------------------------- | --------------------------------------- |
+| `custom_components/*/manifest.json` | `version`                               |
+| `pyproject.toml`                    | `project.version`, unless it is dynamic |
+| `uv.lock`                           | The entry of the project                |
+| `package.json`, `package-lock.json` | `version`                               |
+| `version.txt`                       | The whole file                          |
 
 A file that does not take the new version fails the run, rather than leaving a stale
 version behind, and so does a declared file that does not exist.

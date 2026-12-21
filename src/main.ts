@@ -1,7 +1,7 @@
-import * as core from '@actions/core'
+import * as core from '@actions/core';
 
-import { runAction } from './action.ts'
+import { runAction } from './action.ts';
 
 runAction().catch((error: unknown) => {
-  core.setFailed(error instanceof Error ? error.message : String(error))
-})
+  core.setFailed(error instanceof Error ? error.message : String(error));
+});
