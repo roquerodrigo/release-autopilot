@@ -1,13 +1,17 @@
-import * as core from '@actions/core'
+import * as core from '@actions/core';
 
-import type { Reporter } from './application/ports.ts'
+import type { Reporter } from './application/ports.ts';
 
-import { ReleaseAutopilot } from './release-autopilot.ts'
+import { ReleaseAutopilot } from './release-autopilot.ts';
 
 const reporter: Reporter = {
-  info: (message) =>{  core.info(message); },
-  warning: (message) =>{  core.warning(message); },
-}
+  info: (message) => {
+    core.info(message);
+  },
+  warning: (message) => {
+    core.warning(message);
+  },
+};
 
 export async function runAction(fetchImplementation?: typeof fetch): Promise<void> {
   const autopilot = new ReleaseAutopilot({
@@ -18,21 +22,21 @@ export async function runAction(fetchImplementation?: typeof fetch): Promise<voi
     reporter,
     repository: core.getInput('repository', { required: true }),
     token: core.getInput('token', { required: true }),
-  })
+  });
 
-  const previousTag = core.getInput('preview-previous-tag')
-  const releaseTag = core.getInput('preview-release-tag')
+  const previousTag = core.getInput('preview-previous-tag');
+  const releaseTag = core.getInput('preview-release-tag');
   if (previousTag && releaseTag) {
-    const preview = await autopilot.previewPastRelease(previousTag, releaseTag)
-    core.info(preview)
-    await core.summary.addRaw(preview).write()
+    const preview = await autopilot.previewPastRelease(previousTag, releaseTag);
+    core.info(preview);
+    await core.summary.addRaw(preview).write();
 
-    return
+    return;
   }
 
-  const { published, pullRequest } = await autopilot.release()
-  core.setOutput('released', String(published !== undefined))
-  core.setOutput('tag', published?.tag ?? '')
-  core.setOutput('version', published?.version ?? '')
-  core.setOutput('pull-request', pullRequest?.url ?? '')
+  const { published, pullRequest } = await autopilot.release();
+  core.setOutput('released', String(published !== undefined));
+  core.setOutput('tag', published?.tag ?? '');
+  core.setOutput('version', published?.version ?? '');
+  core.setOutput('pull-request', pullRequest?.url ?? '');
 }

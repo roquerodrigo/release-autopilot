@@ -6,33 +6,33 @@ updates:
     schedule:
       interval: weekly
       day: monday
-      time: "09:00"
+      time: '09:00'
       timezone: America/Sao_Paulo
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "deps"
-      include: "scope"
+      prefix: 'deps'
+      include: 'scope'
     groups:
       actions:
-        patterns: ["*"]
+        patterns: ['*']
 
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
       day: monday
-      time: "09:00"
+      time: '09:00'
       timezone: America/Sao_Paulo
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "deps"
-      include: "scope"
+      prefix: 'deps'
+      include: 'scope'
     groups:
       dependencies:
-        patterns: ["*"]
+        patterns: ['*']
     ignore:
       # the action runs on node24
-      - dependency-name: "@types/node"
-        versions: [">= 25"]
+      - dependency-name: '@types/node'
+        versions: ['>= 25']
