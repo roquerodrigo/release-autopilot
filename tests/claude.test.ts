@@ -8,8 +8,14 @@ import { ClaudeNotesAuthor } from '../src/infrastructure/claude-notes-author.ts'
 import { claudeAnswer } from './fake-claude.ts'
 import { RecordingReporter } from './support.ts'
 
-const SOURCE = { commits: [], repository: 'owner/project' }
-const NOTES = { entries: [], summary: { en: '' } }
+const SOURCE = {
+commits: [],
+repository: 'owner/project'
+}
+const NOTES = {
+entries: [],
+summary: { en: '' }
+}
 
 function authorAnswering(text: string | undefined, stopReason = 'end_turn') {
   const requests: Record<string, unknown>[] = []
@@ -17,12 +23,18 @@ function authorAnswering(text: string | undefined, stopReason = 'end_turn') {
     apiKey: 'key',
     fetch: async (_url, init) => {
       requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+
       return claudeAnswer(text, stopReason)
     },
     maxRetries: 0,
   })
   const reporter = new RecordingReporter()
-  return { author: new ClaudeNotesAuthor(client, reporter), reporter, requests }
+
+  return {
+author: new ClaudeNotesAuthor(client, reporter),
+reporter,
+requests
+}
 }
 
 describe('ClaudeNotesAuthor', () => {

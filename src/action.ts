@@ -5,8 +5,8 @@ import type { Reporter } from './application/ports.ts'
 import { ReleaseAutopilot } from './release-autopilot.ts'
 
 const reporter: Reporter = {
-  info: (message) => core.info(message),
-  warning: (message) => core.warning(message),
+  info: (message) =>{  core.info(message); },
+  warning: (message) =>{  core.warning(message); },
 }
 
 export async function runAction(fetchImplementation?: typeof fetch): Promise<void> {
@@ -26,6 +26,7 @@ export async function runAction(fetchImplementation?: typeof fetch): Promise<voi
     const preview = await autopilot.previewPastRelease(previousTag, releaseTag)
     core.info(preview)
     await core.summary.addRaw(preview).write()
+
     return
   }
 

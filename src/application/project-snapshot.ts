@@ -13,6 +13,7 @@ export async function projectSnapshotAt(reader: RepositoryReader, ref: string): 
     reader.fileAt(CONFIGURATION_PATH, ref),
     reader.fileAt('hacs.json', ref),
   ])
+
   return {
     configuration: ProjectConfiguration.parse(configurationText, languageDeclaredBy(hacsManifest)),
     configurationText,

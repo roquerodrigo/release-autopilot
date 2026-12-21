@@ -1,0 +1,11 @@
+# Built by esbuild and tsc.
+dist/
+lib/
+package-lock.json
+# Written by Release Autopilot.
+CHANGELOG.md
+# Maintained outside this repository.
+.github/workflows/auto-assign.yml
+.github/workflows/commit-lint.yml
+# Embedded in the bundle and sent to the model as it is written.
+src/infrastructure/default-notes-prompt.md

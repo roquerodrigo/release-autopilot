@@ -32,6 +32,7 @@ export class ChangelogTarget {
       throw new InvalidConfigurationError(`unknown changelog fields: ${unknownFields.join(', ')}`)
     }
     const language = languageTagOf(declared.language)
+
     return new ChangelogTarget({
       language,
       path: relativePathOf(declared.path ?? ''),
@@ -45,7 +46,10 @@ export class ChangelogTarget {
   }
 
   withPathWhenMissing(path: string): ChangelogTarget {
-    return this.path ? this : new ChangelogTarget({ ...this, path })
+    return this.path ? this : new ChangelogTarget({
+...this,
+path
+})
   }
 }
 
@@ -62,6 +66,7 @@ function languageTagOf(declared: unknown): string {
   if (!language) {
     throw new InvalidConfigurationError('language is not a language tag')
   }
+
   return language
 }
 
@@ -72,6 +77,7 @@ function relativePathOf(path: unknown): string {
   if (path.startsWith('/') || path.split('/').includes('..')) {
     throw new InvalidConfigurationError(`${path} is outside the repository`)
   }
+
   return path
 }
 
@@ -80,6 +86,7 @@ function releasePathOf(declared: unknown): string {
   if (path && !path.includes(RELEASE_PATH_VERSION)) {
     throw new InvalidConfigurationError(`release_path needs ${RELEASE_PATH_VERSION}, or every release overwrites the last`)
   }
+
   return path
 }
 
@@ -93,11 +100,19 @@ function sectionTitlesOf(declared: unknown, language: string): Record<string, st
     if (!defaults) {
       throw new InvalidConfigurationError(`${language} has no built-in sections, so it must declare them`)
     }
-    return { [BREAKING_SECTION]: defaults[BREAKING_SECTION], ...defaults }
+
+    return {
+[BREAKING_SECTION]: defaults[BREAKING_SECTION],
+...defaults
+}
   }
   const breakingTitle = titles[BREAKING_SECTION] ?? defaults?.[BREAKING_SECTION]
   if (!breakingTitle) {
     throw new InvalidConfigurationError(`${language} has no built-in title for the breaking section`)
   }
-  return { [BREAKING_SECTION]: breakingTitle, ...titles }
+
+  return {
+[BREAKING_SECTION]: breakingTitle,
+...titles
+}
 }

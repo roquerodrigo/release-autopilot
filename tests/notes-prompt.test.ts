@@ -68,7 +68,10 @@ describe('outputSchema', () => {
 })
 
 describe('userMessage', () => {
-  const source = { commits: [], repository: 'owner/project' }
+  const source = {
+commits: [],
+repository: 'owner/project'
+}
 
   it('names each language and carries the data', () => {
     const message = userMessage(source, english('changelogs:\n  - language: pt-BR\n  - language: es\n    path: b.md\n    sections:\n      breaking: Rotura\n      added: Novedades\n      changed: Mejoras\n      fixed: Correcciones\n'))

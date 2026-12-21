@@ -23,13 +23,18 @@ export class GitHubRepositoryReader implements RepositoryReader {
   }
 
   async commitDetails(sha: string): Promise<CommitDetails> {
-    const { data: commit } = await this.octokit.repos.getCommit({ owner: this.owner, ref: sha, repo: this.repo })
+    const { data: commit } = await this.octokit.repos.getCommit({
+owner: this.owner,
+ref: sha,
+repo: this.repo
+})
     const { data: pullRequests } = await this.octokit.repos.listPullRequestsAssociatedWithCommit({
       commit_sha: sha,
       owner: this.owner,
       repo: this.repo,
     })
     const pullRequest = pullRequests.find((item) => item.merged_at)
+
     return {
       authorLogin: commit.author?.login,
       files: (commit.files ?? []).map((file) => ({
@@ -57,7 +62,10 @@ export class GitHubRepositoryReader implements RepositoryReader {
         per_page: 100,
         repo: this.repo,
       })
-      commits.push(...data.commits.map((commit) => ({ message: commit.commit.message, sha: commit.sha })))
+      commits.push(...data.commits.map((commit) => ({
+message: commit.commit.message,
+sha: commit.sha
+})))
       if (commits.length >= data.total_commits || data.commits.length === 0) {
         return commits
       }
@@ -65,7 +73,11 @@ export class GitHubRepositoryReader implements RepositoryReader {
   }
 
   async defaultBranch(): Promise<string> {
-    const { data } = await this.octokit.repos.get({ owner: this.owner, repo: this.repo })
+    const { data } = await this.octokit.repos.get({
+owner: this.owner,
+repo: this.repo
+})
+
     return data.default_branch
   }
 
@@ -78,22 +90,39 @@ export class GitHubRepositoryReader implements RepositoryReader {
         ref,
         repo: this.repo,
       })
+
       return data as unknown as string
     })
   }
 
   async firstParentOf(ref: string): Promise<string> {
-    const { data } = await this.octokit.repos.getCommit({ owner: this.owner, ref, repo: this.repo })
+    const { data } = await this.octokit.repos.getCommit({
+owner: this.owner,
+ref,
+repo: this.repo
+})
+
     return data.parents[0].sha
   }
 
   async hasReleaseTag(): Promise<boolean> {
-    const { data } = await this.octokit.git.listMatchingRefs({ owner: this.owner, per_page: 100, ref: 'tags/v', repo: this.repo })
+    const { data } = await this.octokit.git.listMatchingRefs({
+owner: this.owner,
+per_page: 100,
+ref: 'tags/v',
+repo: this.repo
+})
+
     return data.some(({ ref }) => isReleaseTag(ref.slice('refs/tags/'.length)))
   }
 
   async headOf(branch: string): Promise<string> {
-    const { data } = await this.octokit.repos.getBranch({ branch, owner: this.owner, repo: this.repo })
+    const { data } = await this.octokit.repos.getBranch({
+branch,
+owner: this.owner,
+repo: this.repo
+})
+
     return data.commit.sha
   }
 
@@ -104,12 +133,18 @@ export class GitHubRepositoryReader implements RepositoryReader {
       repo: this.repo,
       tree_sha: ref,
     })
+
     return data.tree.flatMap((entry) => entry.type === 'blob' && entry.path ? [entry.path] : [])
   }
 
   async tagExists(tag: string): Promise<boolean> {
     const reference = await this.orUndefinedWhenMissing(() =>
-      this.octokit.git.getRef({ owner: this.owner, ref: `tags/${tag}`, repo: this.repo }))
+      this.octokit.git.getRef({
+owner: this.owner,
+ref: `tags/${tag}`,
+repo: this.repo
+}))
+
     return reference !== undefined
   }
 

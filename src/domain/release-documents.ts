@@ -20,6 +20,7 @@ export function changelogWithEntry(current: string | undefined, entry: string): 
   const before = current.slice(0, position)
   const after = current.slice(position)
   const separator = before.length === 0 || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
+
   return `${before}${separator}${trimmedEntry}${after ? `\n${after}` : ''}`
 }
 
@@ -33,5 +34,6 @@ export function pullRequestBodyOf(notes: string, state: ReleasePullRequestState)
 
 export function stateOfPullRequest(body: null | string | undefined): ReleasePullRequestState | undefined {
   const marker = body ? MARKER.exec(body)?.groups?.state : undefined
+
   return marker ? JSON.parse(marker) as ReleasePullRequestState : undefined
 }

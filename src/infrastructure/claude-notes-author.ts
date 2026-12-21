@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk'
+import type Anthropic from '@anthropic-ai/sdk'
 
 import type { NotesAuthor, ReleaseDemand, Reporter } from '../application/ports.ts'
 import type { ProjectConfiguration } from '../domain/project-configuration.ts'
@@ -22,11 +22,17 @@ export class ClaudeNotesAuthor implements NotesAuthor {
   async write(source: ReleaseSource, configuration: ProjectConfiguration, demand: ReleaseDemand): Promise<WrittenNotes> {
     const response = await this.client.messages.stream({
       max_tokens: MAXIMUM_OUTPUT_TOKENS,
-      messages: [{ content: userMessage(source, configuration), role: 'user' }],
+      messages: [{
+content: userMessage(source, configuration),
+role: 'user'
+}],
       model: configuration.model,
       output_config: {
         effort: configuration.effort,
-        format: { schema: outputSchema(configuration), type: 'json_schema' },
+        format: {
+schema: outputSchema(configuration),
+type: 'json_schema'
+},
       },
       system: systemPrompt(configuration, demand),
     }).finalMessage()
@@ -42,6 +48,7 @@ export class ClaudeNotesAuthor implements NotesAuthor {
     if (!text) {
       throw new RejectedNotesError('the model returned no text')
     }
+
     return JSON.parse(text.text) as WrittenNotes
   }
 }

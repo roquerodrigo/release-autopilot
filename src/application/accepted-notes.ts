@@ -26,7 +26,11 @@ export async function acceptedNotesOf(
       if (demand.forced && written.entries.length === 0) {
         throw new RejectedNotesError('a forced release has no entries')
       }
-      return { notes: composedNotes(written, source, configuration), written }
+
+      return {
+notes: composedNotes(written, source, configuration),
+written
+}
     } catch (error) {
       if (!(error instanceof RejectedNotesError) || attempt === MAXIMUM_ATTEMPTS) {
         throw error

@@ -49,6 +49,7 @@ export async function runCommandLine(
     })
     if (values.help) {
       output.write(USAGE)
+
       return 0
     }
     const previousTag = values['preview-previous-tag']
@@ -67,6 +68,7 @@ export async function runCommandLine(
     })
     if (previousTag && releaseTag) {
       output.write(await autopilot.previewPastRelease(previousTag, releaseTag))
+
       return 0
     }
     const { published, pullRequest } = await autopilot.release()
@@ -76,17 +78,19 @@ export async function runCommandLine(
       tag: published?.tag ?? null,
       version: published?.version ?? null,
     })}\n`)
+
     return 0
   } catch (error) {
     output.error(`release-autopilot: ${error instanceof Error ? error.message : String(error)}\n`)
+
     return 1
   }
 }
 
 function reporterOn(output: CommandLineOutput): Reporter {
   return {
-    info: (message) => output.error(`${message}\n`),
-    warning: (message) => output.error(`warning: ${message}\n`),
+    info: (message) =>{  output.error(`${message}\n`); },
+    warning: (message) =>{  output.error(`warning: ${message}\n`); },
   }
 }
 
@@ -95,5 +99,6 @@ function required(environment: Record<string, string | undefined>, name: string,
   if (!value) {
     throw new Error(`set ${alternative ? `${alternative} or ${name}` : name}`)
   }
+
   return value
 }

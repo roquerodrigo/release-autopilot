@@ -34,13 +34,23 @@ export function declaredVersionFile(declared: unknown): VersionFile {
     throw new InvalidConfigurationError(`${path} needs either json_path or pattern`)
   }
   if (isFilledText(pattern)) {
-    return { kind: 'pattern', path, pattern: validatedPattern(pattern, path) }
+    return {
+kind: 'pattern',
+path,
+pattern: validatedPattern(pattern, path)
+}
   }
   const format = FORMAT_BY_EXTENSION[path.split('.').at(-1) ?? '']
   if (!format) {
     throw new InvalidConfigurationError(`${path} is not JSON, TOML or YAML, so it needs a pattern`)
   }
-  return { format, jsonPath: jsonPath as string, kind: 'structured', path }
+
+  return {
+format,
+jsonPath: jsonPath as string,
+kind: 'structured',
+path
+}
 }
 
 export function withNewVersion(content: string, file: PatternVersionFile, version: string): string {
@@ -49,6 +59,7 @@ export function withNewVersion(content: string, file: PatternVersionFile, versio
     throw new InvalidConfigurationError(`the pattern of ${file.path} matches nothing`)
   }
   const [start, end] = captured
+
   return `${content.slice(0, start)}${version}${content.slice(end)}`
 }
 
@@ -62,5 +73,6 @@ function validatedPattern(pattern: string, path: string): string {
   if (captureGroups !== 1) {
     throw new InvalidConfigurationError(`the pattern of ${path} needs one capture group around the version`)
   }
+
   return pattern
 }

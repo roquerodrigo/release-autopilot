@@ -44,6 +44,7 @@ export class PrepareReleasePullRequest {
 
     if (!plan) {
       reporter.info(`Nothing to release on ${branch}: no conventional commit since the last release`)
+
       return this.withdraw(open, branch)
     }
     reporter.info(`Next version: ${plan.version}, from ${counted(plan.commits.length, 'commit')} on ${branch} since ${plan.previousTag ?? 'its first commit'}`)
@@ -62,6 +63,7 @@ export class PrepareReleasePullRequest {
     })
     if (open && stateOfPullRequest(open.body)?.fingerprint === fingerprint) {
       reporter.info(`${open.url} already carries the notes of these commits`)
+
       return open
     }
 
@@ -70,15 +72,21 @@ export class PrepareReleasePullRequest {
     const { notes, written } = await acceptedNotesOf(author, source, configuration, reporter, demand)
     if (written.entries.length === 0) {
       reporter.info('Nothing in these commits matters to those who use the project, so no release pull request opens')
+
       return this.withdraw(open, branch)
     }
     const heading = releaseHeading(reader.repository, plan, this.collaborators.clock())
     const support = configuration.supportSection(reader.repository)
+
     return publisher.writePullRequest({
       base: branch,
       body: pullRequestBodyOf(
         [heading, notes[0].text.trim(), support?.trim()].filter(Boolean).join('\n\n'),
-        { fingerprint, ...demand.forced ? { forced: true } : {}, version: plan.version },
+        {
+fingerprint,
+...demand.forced ? { forced: true } : {},
+version: plan.version
+},
       ),
       changes: [
         ...plan.fileChanges,
@@ -112,13 +120,21 @@ export class PrepareReleasePullRequest {
     const changes = notes.map(async ({ changelog, text }) => {
       const entry = `${heading}\n\n${text.trim()}\n`
       const cumulative: FileChange[] = changelog.path ?
-          [{ content: changelogWithEntry(await reader.fileAt(changelog.path, headSha), entry), path: changelog.path }] :
+          [{
+content: changelogWithEntry(await reader.fileAt(changelog.path, headSha), entry),
+path: changelog.path
+}] :
           []
       const individual: FileChange[] = changelog.releasePath ?
-          [{ content: entry, path: changelog.releaseFilePath(plan.version) }] :
+          [{
+content: entry,
+path: changelog.releaseFilePath(plan.version)
+}] :
           []
+
       return [...cumulative, ...individual]
     })
+
     return (await Promise.all(changes)).flat()
   }
 
@@ -126,8 +142,13 @@ export class PrepareReleasePullRequest {
     const { reader } = this.collaborators
     const changes = files.filter(isPattern).map(async (file) => {
       const content = await reader.fileAt(file.path, headSha) ?? ''
-      return { content: withNewVersion(content, file, version), path: file.path }
+
+      return {
+content: withNewVersion(content, file, version),
+path: file.path
+}
     })
+
     return Promise.all(changes)
   }
 
@@ -135,6 +156,7 @@ export class PrepareReleasePullRequest {
     if (open) {
       await this.collaborators.publisher.closePullRequest(open, branch)
     }
+
     return undefined
   }
 }

@@ -32,5 +32,6 @@ export function builtInLanguageOf(language: string): string | undefined {
 
 export function builtInTextsOf(language: string): BuiltInTexts | undefined {
   const builtInLanguage = builtInLanguageOf(language)
+
   return builtInLanguage ? BUILT_IN_TEXTS[builtInLanguage] : undefined
 }

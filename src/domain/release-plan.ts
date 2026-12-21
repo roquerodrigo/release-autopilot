@@ -42,6 +42,7 @@ export function notesFingerprint(material: {
     ...material.commitShas,
     ...material.forced ? ['forced'] : [],
   ]
+
   return createHash('sha256').update(lines.join('\n')).digest('hex')
 }
 
@@ -55,6 +56,7 @@ export function releaseHeading(repository: string, plan: Pick<ReleasePlan, 'prev
     return `## ${plan.version} (${date})`
   }
   const comparison = `https://github.com/${repository}/compare/${plan.previousTag}...${tagOf(plan.version)}`
+
   return `## [${plan.version}](${comparison}) (${date})`
 }
 

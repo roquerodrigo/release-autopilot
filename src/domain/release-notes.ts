@@ -44,6 +44,7 @@ function bullet(text: string, pullRequests: readonly number[], repository: strin
     return `- ${text}`
   }
   const links = pullRequests.map((number) => `[#${number}](https://github.com/${repository}/pull/${number})`)
+
   return `- ${text} (${links.join(', ')})`
 }
 
@@ -93,8 +94,10 @@ function renderedNotes(
     const bullets = entries
       .filter((entry) => entry.category === category)
       .map((entry) => bullet(entry.text, entry.pullRequests, source.repository))
+
     return bullets.length > 0 ? [`### ${sectionTitle}\n\n${bullets.join('\n')}`] : []
   })
   const blocks = [title && `${BOLD_MARK}${title}${BOLD_MARK}`, summary, ...sections].filter(Boolean)
+
   return `${blocks.join('\n\n')}\n`
 }

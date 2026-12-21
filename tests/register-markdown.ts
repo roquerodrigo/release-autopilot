@@ -7,6 +7,11 @@ registerHooks({
       return nextLoad(url, context)
     }
     const text = readFileSync(new URL(url), 'utf8')
-    return { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(text)}` }
+
+    return {
+format: 'module',
+shortCircuit: true,
+source: `export default ${JSON.stringify(text)}`
+}
   },
 })

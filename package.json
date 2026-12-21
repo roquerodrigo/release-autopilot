@@ -42,7 +42,8 @@
   "scripts": {
     "build": "esbuild src/main.ts --bundle --minify --platform=node --target=node24 --format=cjs --loader:.md=text --legal-comments=linked --outfile=dist/index.cjs",
     "build:package": "rm -rf lib && esbuild src/index.ts src/bin.ts --bundle --platform=node --target=node24 --format=esm --packages=external --loader:.md=text --outdir=lib && tsc -p tsconfig.package.json",
-    "lint": "eslint --fix",
+    "format": "oxlint --fix && prettier --write .",
+    "lint": "tsc --noEmit && oxlint && prettier --check .",
     "prepack": "npm run build:package",
     "test": "tsc --noEmit && node --import ./tests/register-markdown.ts --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='src/main.ts' --test-coverage-exclude='src/bin.ts' --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90 tests/*.test.ts"
   },
@@ -55,14 +56,12 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
-    "@stylistic/eslint-plugin": "6.1.0",
+    "@roquerodrigo/lint-config": "^1.2.0",
     "@types/node": "24.19.5",
     "esbuild": "0.28.2",
-    "eslint": "10.17.0",
-    "eslint-plugin-perfectionist": "5.14.0",
-    "globals": "17.15.0",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.75.0"
-  }
+    "oxlint": "^1.99.0",
+    "prettier": "^3.10.3",
+    "typescript": "~7.1.2"
+  },
+  "prettier": "@roquerodrigo/lint-config/prettier"
 }

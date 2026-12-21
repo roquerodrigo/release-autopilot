@@ -13,21 +13,37 @@ const ENVIRONMENT = {
   GITHUB_TOKEN: 'token',
 }
 const NOTES = JSON.stringify({
-  entries: [{ category: 'fixed', pull_requests: [], text: { en: 'Fixed the login crash.' } }],
+  entries: [{
+category: 'fixed',
+pull_requests: [],
+text: { en: 'Fixed the login crash.' }
+}],
   summary: { en: '' },
 })
-const RELEASED = { message: 'chore(main): release 1.0.0', sha: 'released' }
-const FIX = { message: 'fix: the login crash', sha: 'fix' }
+const RELEASED = {
+message: 'chore(main): release 1.0.0',
+sha: 'released'
+}
+const FIX = {
+message: 'fix: the login crash',
+sha: 'fix'
+}
 const UNRELEASED: FakeRepository = {
   commits: [FIX, RELEASED],
   files: {},
-  releases: [{ sha: 'released', tag: 'v1.0.0' }],
+  releases: [{
+sha: 'released',
+tag: 'v1.0.0'
+}],
 }
 const merged = (): FakeRepository => ({
   commits: [RELEASED],
   files: {},
   pullRequests: [{
-    body: pullRequestBodyOf('## 1.0.0\n\nNotes.', { fingerprint: 'f', version: '1.0.0' }),
+    body: pullRequestBodyOf('## 1.0.0\n\nNotes.', {
+fingerprint: 'f',
+version: '1.0.0'
+}),
     head: 'release/main',
     html_url: 'https://github.test/pull/1',
     merge_commit_sha: 'released',
@@ -40,6 +56,7 @@ const merged = (): FakeRepository => ({
 
 function fakeFetch(repository: FakeRepository, writes: RecordedWrite[] = []): typeof fetch {
   const github = fakeGitHub(repository, writes)
+
   return async (input, init) =>
     new URL(String(input)).hostname === 'api.anthropic.com' ? claudeAnswer(NOTES) : github(input, init)
 }
@@ -60,7 +77,13 @@ async function run(
       written += text
     },
   }, fakeFetch(repository, writes))
-  return { errors, exitCode, writes, written }
+
+  return {
+errors,
+exitCode,
+writes,
+written
+}
 }
 
 describe('the command line', () => {
@@ -86,14 +109,24 @@ describe('the command line', () => {
     })
     assert.equal(exitCode, 0)
     assert.deepEqual(writes.map((write) => write.path), ['releases'])
-    assert.deepEqual(JSON.parse(written), { pullRequest: null, released: true, tag: 'v1.0.0', version: '1.0.0' })
+    assert.deepEqual(JSON.parse(written), {
+pullRequest: null,
+released: true,
+tag: 'v1.0.0',
+version: '1.0.0'
+})
   })
 
   it('changes nothing on a dry run', async () => {
     const { exitCode, writes, written } = await run(['--dry-run'])
     assert.equal(exitCode, 0)
     assert.deepEqual(writes, [])
-    assert.deepEqual(JSON.parse(written), { pullRequest: null, released: false, tag: null, version: null })
+    assert.deepEqual(JSON.parse(written), {
+pullRequest: null,
+released: false,
+tag: null,
+version: null
+})
   })
 
   it('forces the release pull request', async () => {
@@ -117,9 +150,18 @@ describe('the command line', () => {
   })
 
   for (const [situation, argumentList, environment, message] of [
-    ['the key of the model is missing', [], { ...ENVIRONMENT, ANTHROPIC_API_KEY: '' }, /set ANTHROPIC_API_KEY/],
-    ['no token is set', [], { ...ENVIRONMENT, GITHUB_TOKEN: undefined }, /set GITHUB_TOKEN or GH_TOKEN/],
-    ['no repository is given', [], { ...ENVIRONMENT, GITHUB_REPOSITORY: undefined }, /set --repository or GITHUB_REPOSITORY/],
+    ['the key of the model is missing', [], {
+...ENVIRONMENT,
+ANTHROPIC_API_KEY: ''
+}, /set ANTHROPIC_API_KEY/],
+    ['no token is set', [], {
+...ENVIRONMENT,
+GITHUB_TOKEN: undefined
+}, /set GITHUB_TOKEN or GH_TOKEN/],
+    ['no repository is given', [], {
+...ENVIRONMENT,
+GITHUB_REPOSITORY: undefined
+}, /set --repository or GITHUB_REPOSITORY/],
     ['the repository is not owner/name', ['--repository', 'project'], ENVIRONMENT, /owner\/name, not "project"/],
     ['a preview names one tag only', ['--preview-release-tag', 'v1.1.0'], ENVIRONMENT, /go together/],
     ['an option is unknown', ['--publish'], ENVIRONMENT, /Unknown option '--publish'/],
@@ -136,16 +178,26 @@ describe('the command line', () => {
 describe('the library', () => {
   it('reports to the console unless given a reporter', async (context) => {
     const info = context.mock.method(console, 'info', () => {})
-    const outcome = await new ReleaseAutopilot({ ...options(), fetch: fakeFetch(merged()) }).release()
+    const outcome = await new ReleaseAutopilot({
+...options(),
+fetch: fakeFetch(merged())
+}).release()
     assert.equal(outcome.published?.tag, 'v1.0.0')
     assert.ok(info.mock.calls.some((call) => call.arguments[0] === 'Published v1.0.0'))
   })
 
   it('needs a token', () => {
-    assert.throws(() => new ReleaseAutopilot({ ...options(), token: '' }), /token is required/)
+    assert.throws(() => new ReleaseAutopilot({
+...options(),
+token: ''
+}), /token is required/)
   })
 })
 
 function options() {
-  return { anthropicApiKey: 'key', repository: 'owner/project', token: 'token' }
+  return {
+anthropicApiKey: 'key',
+repository: 'owner/project',
+token: 'token'
+}
 }

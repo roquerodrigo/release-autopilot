@@ -19,12 +19,25 @@ const INPUTS: Record<string, string> = {
   'INPUT_TOKEN': 'token',
 }
 const NOTES = JSON.stringify({
-  entries: [{ category: 'fixed', pull_requests: [], text: { en: 'Fixed the login crash.' } }],
+  entries: [{
+category: 'fixed',
+pull_requests: [],
+text: { en: 'Fixed the login crash.' }
+}],
   summary: { en: '' },
 })
-const NOTHING_RELEVANT = JSON.stringify({ entries: [], summary: { en: '' } })
-const RELEASED = { message: 'chore(main): release 1.0.0', sha: 'released' }
-const FIX = { message: 'fix: the login crash', sha: 'fix' }
+const NOTHING_RELEVANT = JSON.stringify({
+entries: [],
+summary: { en: '' }
+})
+const RELEASED = {
+message: 'chore(main): release 1.0.0',
+sha: 'released'
+}
+const FIX = {
+message: 'fix: the login crash',
+sha: 'fix'
+}
 
 describe('the action', () => {
   let directory: string
@@ -37,7 +50,10 @@ describe('the action', () => {
     summaryFile = join(directory, 'summary')
     writeFileSync(outputFile, '')
     writeFileSync(summaryFile, '')
-    Object.assign(process.env, INPUTS, { GITHUB_OUTPUT: outputFile, GITHUB_STEP_SUMMARY: summaryFile })
+    Object.assign(process.env, INPUTS, {
+GITHUB_OUTPUT: outputFile,
+GITHUB_STEP_SUMMARY: summaryFile
+})
   })
 
   afterEach(() => {
@@ -55,8 +71,10 @@ describe('the action', () => {
         return github(input, init)
       }
       prompts.push(String(init?.body))
+
       return claudeAnswer(notes)
     })
+
     return writes
   }
 
@@ -64,7 +82,10 @@ describe('the action', () => {
     new RegExp(`^${name}<<(\\S+)\\n([^]*?)\\n?\\1$`, 'm').exec(readFileSync(outputFile, 'utf8'))?.[2]
 
   const mergedRelease = (version: string) => ({
-    body: pullRequestBodyOf(`## ${version}\n\nNotes.`, { fingerprint: 'f', version }),
+    body: pullRequestBodyOf(`## ${version}\n\nNotes.`, {
+fingerprint: 'f',
+version
+}),
     head: 'release/main',
     html_url: 'https://github.test/pull/1',
     merge_commit_sha: 'released',
@@ -77,8 +98,14 @@ describe('the action', () => {
   it('opens the release pull request with its notes and its version files', async () => {
     const writes = await run({
       commits: [FIX, RELEASED],
-      files: { 'CHANGELOG.md': '# Changelog\n\n## 1.0.0\n\nOld.\n', 'package.json': '{\n  "version": "1.0.0"\n}\n' },
-      releases: [{ sha: 'released', tag: 'v1.0.0' }],
+      files: {
+'CHANGELOG.md': '# Changelog\n\n## 1.0.0\n\nOld.\n',
+'package.json': '{\n  "version": "1.0.0"\n}\n'
+},
+      releases: [{
+sha: 'released',
+tag: 'v1.0.0'
+}],
     })
     const tree = writes.find((write) => write.path === 'git/trees')?.body.tree as { content: string, path: string }[]
     assert.deepEqual(tree.map((file) => file.path).sort(), ['CHANGELOG.md', 'package.json'])
@@ -123,7 +150,10 @@ describe('the action', () => {
     const writes = await run({
       commits: [FIX, RELEASED],
       files: {},
-      releases: [{ sha: 'released', tag: 'v1.0.0' }],
+      releases: [{
+sha: 'released',
+tag: 'v1.0.0'
+}],
     }, NOTHING_RELEVANT)
     assert.deepEqual(writes, [])
     assert.equal(output('pull-request'), '')
@@ -135,7 +165,10 @@ describe('the action', () => {
     const writes = await run({
       commits: [FIX, RELEASED],
       files: {},
-      releases: [{ sha: 'released', tag: 'v1.0.0' }],
+      releases: [{
+sha: 'released',
+tag: 'v1.0.0'
+}],
     }, NOTES, prompts)
     assert.match(prompts[0], /The maintainer asked for this release/)
     assert.match(String(writes.find((write) => write.path === 'pulls')?.body.body), /"forced":true/)
@@ -146,21 +179,33 @@ describe('the action', () => {
     await assert.rejects(run({
       commits: [FIX, RELEASED],
       files: {},
-      releases: [{ sha: 'released', tag: 'v1.0.0' }],
-      tags: [{ sha: 'elsewhere', tag: 'v1.0.1' }],
+      releases: [{
+sha: 'released',
+tag: 'v1.0.0'
+}],
+      tags: [{
+sha: 'elsewhere',
+tag: 'v1.0.1'
+}],
     }), /v1\.0\.1 already exists/)
   })
 
   it('writes the notes of a past release to the summary and changes nothing', async () => {
     process.env['INPUT_PREVIEW-PREVIOUS-TAG'] = 'v1.0.0'
     process.env['INPUT_PREVIEW-RELEASE-TAG'] = 'v1.1.0'
-    const writes = await run({ commits: [FIX], files: {} })
+    const writes = await run({
+commits: [FIX],
+files: {}
+})
     assert.deepEqual(writes, [])
     assert.match(readFileSync(summaryFile, 'utf8'), /Fixed the login crash\./)
   })
 
   it('needs the key of the model', async () => {
     process.env['INPUT_ANTHROPIC-API-KEY'] = ''
-    await assert.rejects(run({ commits: [], files: {} }), /anthropic-api-key/)
+    await assert.rejects(run({
+commits: [],
+files: {}
+}), /anthropic-api-key/)
   })
 })
