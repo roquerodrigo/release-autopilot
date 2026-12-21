@@ -1,9 +1,10 @@
 import { parse as parseYaml, YAMLError } from 'yaml';
 
 import { ChangelogTarget } from './changelog-target.ts';
-import { isFilledText, isRecord } from './configuration-values.ts';
+import { fieldOf, isFilledText, isRecord, type NonEmptyList } from './configuration-values.ts';
 import { builtInLanguageOf, builtInTextsOf } from './default-texts.ts';
 import { InvalidConfigurationError } from './errors.ts';
+import { repositoryCoordinatesOf } from './repository-coordinates.ts';
 import { declaredVersionFile, type VersionFile } from './version-file.ts';
 
 export const CONFIGURATION_PATH = '.release-autopilot.yml';
@@ -31,7 +32,7 @@ export type NotesEffort = (typeof EFFORTS)[number];
 
 export class ProjectConfiguration {
   readonly boldEntries: boolean;
-  readonly changelogs: readonly ChangelogTarget[];
+  readonly changelogs: NonEmptyList<ChangelogTarget>;
   readonly effort: NotesEffort;
   readonly initialVersion: string | undefined;
   readonly model: string;
@@ -66,7 +67,7 @@ export class ProjectConfiguration {
     const declared = parsedYaml(text);
     const unknownFields = Object.keys(declared)
       .filter((field) => !KNOWN_FIELDS.has(field))
-      .sort();
+      .toSorted();
     if (unknownFields.length > 0) {
       throw new InvalidConfigurationError(`unknown fields: ${unknownFields.join(', ')}`);
     }
@@ -79,16 +80,14 @@ export class ProjectConfiguration {
   }
 
   supportSection(repository: string): string | undefined {
-    const owner = repository.split('/')[0];
+    const { owner } = repositoryCoordinatesOf(repository);
 
     return this.support?.replaceAll('{url}', `https://github.com/sponsors/${owner}`);
   }
 }
 
 export function languageDeclaredBy(hacsManifest: string | undefined): string {
-  const country = hacsManifest
-    ? (JSON.parse(hacsManifest) as { country?: unknown }).country
-    : undefined;
+  const country = hacsManifest ? fieldOf(JSON.parse(hacsManifest), 'country') : undefined;
   const countries: unknown[] = Array.isArray(country) ? country : [country];
   const languages = new Set(countries.map(languageSpokenIn));
   const [language] = languages;
@@ -108,8 +107,8 @@ function assertConsistent(primary: ChangelogTarget, translations: ChangelogTarge
   if (new Set(paths).size !== paths.length || new Set(languages).size !== languages.length) {
     throw new InvalidConfigurationError('each changelog needs its own language and path');
   }
-  const sectionsOf = (changelog: ChangelogTarget) =>
-    Object.keys(changelog.sectionTitles).sort().join();
+  const sectionsOf = (changelog: ChangelogTarget): string =>
+    Object.keys(changelog.sectionTitles).toSorted().join();
   if (translations.some((translation) => sectionsOf(translation) !== sectionsOf(primary))) {
     throw new InvalidConfigurationError('every changelog must have the same sections');
   }
@@ -126,7 +125,7 @@ function booleanOf(value: unknown, name: string): boolean {
 function changelogsOf(
   declared: Record<string, unknown>,
   defaultLanguage: string,
-): ChangelogTarget[] {
+): NonEmptyList<ChangelogTarget> {
   const entries =
     declared.changelogs === undefined
       ? [
@@ -137,6 +136,9 @@ function changelogsOf(
         ]
       : declaredChangelogs(declared);
   const [primary, ...translations] = entries.map((entry) => ChangelogTarget.declaredBy(entry));
+  if (!primary) {
+    throw new InvalidConfigurationError('changelogs is empty');
+  }
   assertConsistent(primary, translations);
 
   return [primary.withPathWhenMissing(DEFAULT_CHANGELOG_PATH), ...translations];
@@ -146,12 +148,8 @@ function declaredChangelogs(declared: Record<string, unknown>): unknown[] {
   if (declared.language !== undefined || declared.sections !== undefined) {
     throw new InvalidConfigurationError('language and sections belong inside each changelog');
   }
-  const entries = listOf(declared.changelogs, 'changelogs');
-  if (entries.length === 0) {
-    throw new InvalidConfigurationError('changelogs is empty');
-  }
 
-  return entries;
+  return listOf(declared.changelogs, 'changelogs');
 }
 
 function documentOf(text: string): unknown {
@@ -194,7 +192,7 @@ function languageSpokenIn(country: unknown): string | undefined {
   try {
     const locale = new Intl.Locale('und', { region: country }).maximize();
 
-    return builtInLanguageOf(`${locale.language}-${locale.region}`);
+    return builtInLanguageOf(`${locale.language}-${locale.region ?? country}`);
   } catch {
     return undefined;
   }

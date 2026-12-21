@@ -14,11 +14,13 @@ export class DryRunReleasePublisher implements ReleasePublisher {
     this.reporter = reporter;
   }
 
-  async closePullRequest(pullRequest: ReleasePullRequest): Promise<void> {
+  closePullRequest(pullRequest: ReleasePullRequest): Promise<void> {
     this.reporter.info(`Dry run: would close ${pullRequest.url}`);
+
+    return Promise.resolve();
   }
 
-  async createRelease({
+  createRelease({
     body,
     tag,
     targetSha,
@@ -29,7 +31,7 @@ export class DryRunReleasePublisher implements ReleasePublisher {
   }): Promise<boolean> {
     this.reporter.info(`Dry run: would publish ${tag} at ${targetSha}\n\n${body}`);
 
-    return false;
+    return Promise.resolve(false);
   }
 
   findLatestMergedPullRequest(branch: string): Promise<ReleasePullRequest | undefined> {
@@ -40,20 +42,20 @@ export class DryRunReleasePublisher implements ReleasePublisher {
     return this.actual.findOpenPullRequest(branch);
   }
 
-  async writePullRequest(
+  writePullRequest(
     draft: ReleasePullRequestDraft,
     open: ReleasePullRequest | undefined,
   ): Promise<ReleasePullRequest> {
     const paths = draft.changes.map((change) => change.path).join(', ');
     this.reporter.info(`Dry run: would write "${draft.title}" changing ${paths}\n\n${draft.body}`);
 
-    return (
+    return Promise.resolve(
       open ?? {
         body: draft.body,
         mergeCommitSha: null,
         number: 0,
         url: '',
-      }
+      },
     );
   }
 }

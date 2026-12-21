@@ -1,7 +1,7 @@
 export const BREAKING_SECTION = 'breaking';
 
 export interface BuiltInTexts {
-  sections: Record<string, string>;
+  sections: Record<string, string> & Record<typeof BREAKING_SECTION, string>;
   support: string;
 }
 

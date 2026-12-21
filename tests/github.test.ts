@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import { GitHubReleasePublisher } from '../src/infrastructure/github-release-publisher.ts';
 import { GitHubRepositoryReader } from '../src/infrastructure/github-repository-reader.ts';
-import { RecordingReporter } from './support.ts';
+import { itemAt, RecordingReporter } from './support.ts';
 
 interface RecordedRequest {
   body: unknown;
@@ -14,13 +14,13 @@ interface RecordedRequest {
 
 type Route = (request: RecordedRequest) => undefined | { data?: unknown; status?: number };
 
-function gitHubStub(route: Route) {
+function gitHubStub(route: Route): { octokit: Octokit; requests: RecordedRequest[] } {
   const requests: RecordedRequest[] = [];
   const octokit = new Octokit({
     request: {
-      fetch: async (url: string, options: { body?: string; method: string }) => {
+      fetch: (url: string, options: { body?: string; method: string }) => {
         const { pathname, search } = new URL(url);
-        const request = {
+        const request: RecordedRequest = {
           body: options.body ? JSON.parse(options.body) : undefined,
           method: options.method,
           path: `${pathname}${search}`,
@@ -29,10 +29,12 @@ function gitHubStub(route: Route) {
         const response = route(request) ?? {};
         const status = response.status ?? 200;
 
-        return new Response(status === 204 ? null : JSON.stringify(response.data ?? {}), {
-          headers: { 'content-type': 'application/json' },
-          status,
-        });
+        return Promise.resolve(
+          new Response(status === 204 ? null : JSON.stringify(response.data ?? {}), {
+            headers: { 'content-type': 'application/json' },
+            status,
+          }),
+        );
       },
     },
   });
@@ -113,7 +115,7 @@ describe('GitHubReleasePublisher', () => {
         'POST /repos/o/r/pulls',
       ],
     );
-    assert.deepEqual(requests[0].body, {
+    assert.deepEqual(itemAt(requests, 0).body, {
       base_tree: 'parent',
       tree: [
         {
@@ -124,16 +126,16 @@ describe('GitHubReleasePublisher', () => {
         },
       ],
     });
-    assert.deepEqual(requests[1].body, {
+    assert.deepEqual(itemAt(requests, 1).body, {
       message: DRAFT.title,
       parents: ['parent'],
       tree: 'tree',
     });
-    assert.deepEqual(requests[2].body, {
+    assert.deepEqual(itemAt(requests, 2).body, {
       ref: 'refs/heads/release/main',
       sha: 'commit',
     });
-    assert.deepEqual(requests[3].body, {
+    assert.deepEqual(itemAt(requests, 3).body, {
       base: 'main',
       body: 'notes',
       head: 'release/main',
@@ -164,7 +166,7 @@ describe('GitHubReleasePublisher', () => {
     );
     const update = requests.find((request) => request.method === 'PATCH');
     assert.equal(update?.path, '/repos/o/r/git/refs/heads%2Frelease%2Fmain');
-    assert.deepEqual(update?.body, {
+    assert.deepEqual(update.body, {
       force: true,
       sha: 'commit',
     });
@@ -199,7 +201,7 @@ describe('GitHubReleasePublisher', () => {
     };
     const reporter = new RecordingReporter();
     await new GitHubReleasePublisher(octokit, 'o/r', reporter).writePullRequest(DRAFT, open);
-    assert.match(reporter.infos[0], /^Updated https:\/\/github\.test\/pull\/7,/);
+    assert.match(itemAt(reporter.infos, 0), /^Updated https:\/\/github\.test\/pull\/7,/);
     assert.deepEqual(
       requests.slice(2).map((request) => `${request.method} ${request.path}`),
       ['PATCH /repos/o/r/git/refs/heads%2Frelease%2Fmain', 'PATCH /repos/o/r/pulls/7'],
@@ -234,9 +236,9 @@ describe('GitHubReleasePublisher', () => {
       new RecordingReporter(),
     ).findLatestMergedPullRequest('main');
     assert.equal(merged?.number, 3);
-    assert.equal(merged?.mergeCommitSha, 'new');
-    assert.match(requests[0].path, /head=o%3Arelease%2Fmain/);
-    assert.match(requests[0].path, /state=closed/);
+    assert.equal(merged.mergeCommitSha, 'new');
+    assert.match(itemAt(requests, 0).path, /head=o%3Arelease%2Fmain/);
+    assert.match(itemAt(requests, 0).path, /state=closed/);
   });
 
   it('finds what is open, and nothing when there is nothing', async () => {
@@ -272,7 +274,7 @@ describe('GitHubReleasePublisher', () => {
       tag: 'v1.1.0',
       targetSha: 'merged',
     });
-    assert.deepEqual(requests[0].body, {
+    assert.deepEqual(itemAt(requests, 0).body, {
       body: 'notes',
       name: 'v1.1.0',
       tag_name: 'v1.1.0',
@@ -417,7 +419,7 @@ describe('GitHubRepositoryReader', () => {
   });
 
   it('recognises a release tag among the tags that start like one', async () => {
-    const withTags = (...names: string[]) =>
+    const withTags = (...names: string[]): GitHubRepositoryReader =>
       new GitHubRepositoryReader(
         gitHubStub(() => ({ data: names.map((name) => ({ ref: `refs/tags/${name}` })) })).octokit,
         'o/r',

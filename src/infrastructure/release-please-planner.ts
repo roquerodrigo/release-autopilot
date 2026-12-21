@@ -11,11 +11,15 @@ import releasePlease from 'release-please';
 import type { ReleasePlanner, ReleasePlanRequest, Reporter } from '../application/ports.ts';
 import type { FileChange, PlannedCommit, ReleasePlan } from '../domain/release-plan.ts';
 
+import { repositoryCoordinatesOf } from '../domain/repository-coordinates.ts';
+import { discard } from './discard.ts';
+
 const { Errors, GitHub, Manifest, registerChangelogNotes, registerPlugin, setLogger } =
   releasePlease;
+
 interface FileUpdate {
   path: string;
-  updater: { updateContent(content: string | undefined): string };
+  updater: { updateContent: (content: string | undefined) => string };
 }
 
 type GitHubClient = Awaited<ReturnType<typeof GitHub.create>>;
@@ -40,36 +44,33 @@ class CommitCapture {
 
   private rawCommits: Commit[] = [];
 
-  async buildNotes(
-    parsedCommits: ConventionalCommit[],
-    options: BuildNotesOptions,
-  ): Promise<string> {
+  buildNotes(parsedCommits: ConventionalCommit[], options: BuildNotesOptions): Promise<string> {
     this.previousTag = options.previousTag;
     this.breakingShas = new Set(
       parsedCommits.filter((commit) => commit.breaking).map((commit) => commit.sha),
     );
 
     // The engine takes a result of a single line as nothing worth a release.
-    return `${options.version}\n\nplanned`;
+    return Promise.resolve(`${options.version}\n\nplanned`);
   }
 
   // The engine parses commits before writing notes: it drops the ones that are not
   // conventional and repeats the ones with footers, so only this hook sees them as they are.
-  async preconfigure<Strategies>(
+  preconfigure<Strategies>(
     strategies: Strategies,
     commitsByPath: Record<string, Commit[]>,
   ): Promise<Strategies> {
     this.rawCommits = Object.values(commitsByPath).flat();
 
-    return strategies;
+    return Promise.resolve(strategies);
   }
 
   processCommits(commits: ConventionalCommit[]): ConventionalCommit[] {
     return commits;
   }
 
-  async run<PullRequests>(pullRequests: PullRequests): Promise<PullRequests> {
-    return pullRequests;
+  run<PullRequests>(pullRequests: PullRequests): Promise<PullRequests> {
+    return Promise.resolve(pullRequests);
   }
 }
 
@@ -87,22 +88,24 @@ export class ReleasePleasePlanner implements ReleasePlanner {
     this.repository = repository;
     this.token = token;
     this.fetchImplementation = fetchImplementation;
-    const log = (message: unknown) => {
+    const log = (message: unknown): void => {
       reporter.info(`engine: ${String(message)}`);
     };
     setLogger({
-      debug() {},
+      debug: discard,
       error: log,
-      info() {},
-      trace() {},
-      warn() {},
+      info: discard,
+      trace: discard,
+      warn: discard,
     });
   }
 
   async plan(request: ReleasePlanRequest): Promise<ReleasePlan | undefined> {
-    const [owner, repo] = this.repository.split('/');
+    const { owner, repo } = repositoryCoordinatesOf(this.repository);
     const capture = new CommitCapture();
     registerChangelogNotes(COMMIT_CAPTURE, () => capture);
+    // The engine exports no plugin class to extend, and calls nothing but the hooks of the capture.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     registerPlugin(COMMIT_CAPTURE, () => capture as unknown as ReturnType<PluginBuilder>);
     const github = await GitHub.create({
       fetch: this.fetchImplementation,
@@ -121,11 +124,13 @@ export class ReleasePleasePlanner implements ReleasePlanner {
       return undefined;
     }
 
+    const version = candidate.version.toString();
+
     return {
       commits: capture.commits,
-      fileChanges: await fileChanges(github, request.branch, candidate),
+      fileChanges: await fileChanges(github, request.branch, candidate.updates, version),
       previousTag: capture.previousTag,
-      version: candidate.version.toString(),
+      version,
     };
   }
 }
@@ -170,12 +175,12 @@ async function fileChange(
 async function fileChanges(
   github: GitHubClient,
   branch: string,
-  candidate: { updates: readonly FileUpdate[]; version?: { toString(): string } },
+  updates: readonly FileUpdate[],
+  version: string,
 ): Promise<FileChange[]> {
-  const version = candidate.version!.toString();
-  const updates = candidate.updates.filter((update) => update.path !== UNWRITTEN_MANIFEST);
+  const written = updates.filter((update) => update.path !== UNWRITTEN_MANIFEST);
   const changes = await Promise.all(
-    updates.map((update) => fileChange(github, branch, update, version)),
+    written.map((update) => fileChange(github, branch, update, version)),
   );
 
   return changes.filter((change) => change !== undefined);

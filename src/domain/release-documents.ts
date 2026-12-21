@@ -19,10 +19,8 @@ export function changelogWithEntry(current: string | undefined, entry: string): 
   const position = title.length + (firstRelease === -1 ? withoutTitle.length : firstRelease);
   const before = current.slice(0, position);
   const after = current.slice(position);
-  const separator =
-    before.length === 0 || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
 
-  return `${before}${separator}${trimmedEntry}${after ? `\n${after}` : ''}`;
+  return `${before}${separatorAfter(before)}${trimmedEntry}${after ? `\n${after}` : ''}`;
 }
 
 export function notesOfPullRequest(body: string): string {
@@ -38,5 +36,19 @@ export function stateOfPullRequest(
 ): ReleasePullRequestState | undefined {
   const marker = body ? MARKER.exec(body)?.groups?.state : undefined;
 
-  return marker ? (JSON.parse(marker) as ReleasePullRequestState) : undefined;
+  if (!marker) {
+    return undefined;
+  }
+
+  // A record someone edited still counts as one, whatever it lost.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return JSON.parse(marker) as ReleasePullRequestState;
+}
+
+function separatorAfter(text: string): string {
+  if (text.length === 0 || text.endsWith('\n\n')) {
+    return '';
+  }
+
+  return text.endsWith('\n') ? '\n' : '\n\n';
 }

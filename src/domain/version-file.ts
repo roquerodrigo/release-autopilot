@@ -30,15 +30,15 @@ export function declaredVersionFile(declared: unknown): VersionFile {
     throw new InvalidConfigurationError('a version file has no path');
   }
   const { json_path: jsonPath, path, pattern } = declared;
-  if (isFilledText(jsonPath) === isFilledText(pattern)) {
-    throw new InvalidConfigurationError(`${path} needs either json_path or pattern`);
-  }
-  if (isFilledText(pattern)) {
+  if (isFilledText(pattern) && !isFilledText(jsonPath)) {
     return {
       kind: 'pattern',
       path,
       pattern: validatedPattern(pattern, path),
     };
+  }
+  if (!isFilledText(jsonPath) || isFilledText(pattern)) {
+    throw new InvalidConfigurationError(`${path} needs either json_path or pattern`);
   }
   const format = FORMAT_BY_EXTENSION[path.split('.').at(-1) ?? ''];
   if (!format) {
@@ -47,7 +47,7 @@ export function declaredVersionFile(declared: unknown): VersionFile {
 
   return {
     format,
-    jsonPath: jsonPath as string,
+    jsonPath,
     kind: 'structured',
     path,
   };
@@ -66,7 +66,7 @@ export function withNewVersion(content: string, file: PatternVersionFile, versio
 function validatedPattern(pattern: string, path: string): string {
   let captureGroups: number;
   try {
-    captureGroups = new RegExp(`${pattern}|`).exec('')!.length - 1;
+    captureGroups = (new RegExp(`${pattern}|`).exec('') ?? []).length - 1;
   } catch {
     throw new InvalidConfigurationError(`the pattern of ${path} is not a regular expression`);
   }

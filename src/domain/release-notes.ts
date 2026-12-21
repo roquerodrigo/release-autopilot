@@ -1,4 +1,5 @@
 import type { ChangelogTarget } from './changelog-target.ts';
+import type { NonEmptyList } from './configuration-values.ts';
 import type { ProjectConfiguration } from './project-configuration.ts';
 import type { ReleaseSource } from './release-source.ts';
 
@@ -32,11 +33,14 @@ export function composedNotes(
   written: WrittenNotes,
   source: ReleaseSource,
   configuration: ProjectConfiguration,
-): LocalizedNotes[] {
-  return configuration.changelogs.map((changelog) => ({
+): NonEmptyList<LocalizedNotes> {
+  const localizedNotes = (changelog: ChangelogTarget): LocalizedNotes => ({
     changelog,
     text: renderedNotes(written, source, configuration, changelog),
-  }));
+  });
+  const [primary, ...translations] = configuration.changelogs;
+
+  return [localizedNotes(primary), ...translations.map(localizedNotes)];
 }
 
 function bullet(text: string, pullRequests: readonly number[], repository: string): string {

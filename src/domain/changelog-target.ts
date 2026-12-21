@@ -1,4 +1,4 @@
-import { isFilledText, isRecord } from './configuration-values.ts';
+import { isFilledText, isRecord, isTextRecord } from './configuration-values.ts';
 import { BREAKING_SECTION, builtInTextsOf } from './default-texts.ts';
 import { InvalidConfigurationError } from './errors.ts';
 
@@ -29,7 +29,7 @@ export class ChangelogTarget {
     }
     const unknownFields = Object.keys(declared)
       .filter((field) => !KNOWN_FIELDS.has(field))
-      .sort();
+      .toSorted();
     if (unknownFields.length > 0) {
       throw new InvalidConfigurationError(`unknown changelog fields: ${unknownFields.join(', ')}`);
     }
@@ -51,8 +51,10 @@ export class ChangelogTarget {
     return this.path
       ? this
       : new ChangelogTarget({
-          ...this,
+          language: this.language,
           path,
+          releasePath: this.releasePath,
+          sectionTitles: this.sectionTitles,
         });
   }
 }
@@ -97,24 +99,24 @@ function releasePathOf(declared: unknown): string {
 }
 
 function sectionTitlesOf(declared: unknown, language: string): Record<string, string> {
-  if (!isRecord(declared) || !Object.values(declared).every(isFilledText)) {
+  if (!isTextRecord(declared) || !Object.values(declared).every(isFilledText)) {
     throw new InvalidConfigurationError('sections does not map each section to its title');
   }
-  const titles = declared as Record<string, string>;
   const defaults = builtInTextsOf(language)?.sections;
-  if (Object.keys(titles).length === 0) {
+  if (Object.keys(declared).length === 0) {
     if (!defaults) {
       throw new InvalidConfigurationError(
         `${language} has no built-in sections, so it must declare them`,
       );
     }
+    const { [BREAKING_SECTION]: breakingTitle, ...otherTitles } = defaults;
 
     return {
-      [BREAKING_SECTION]: defaults[BREAKING_SECTION],
-      ...defaults,
+      [BREAKING_SECTION]: breakingTitle,
+      ...otherTitles,
     };
   }
-  const breakingTitle = titles[BREAKING_SECTION] ?? defaults?.[BREAKING_SECTION];
+  const breakingTitle = declared[BREAKING_SECTION] ?? defaults?.[BREAKING_SECTION];
   if (!breakingTitle) {
     throw new InvalidConfigurationError(
       `${language} has no built-in title for the breaking section`,
@@ -123,6 +125,6 @@ function sectionTitlesOf(declared: unknown, language: string): Record<string, st
 
   return {
     [BREAKING_SECTION]: breakingTitle,
-    ...titles,
+    ...declared,
   };
 }

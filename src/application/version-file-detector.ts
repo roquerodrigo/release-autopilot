@@ -4,6 +4,7 @@ import type { ProjectConfiguration } from '../domain/project-configuration.ts';
 import type { VersionFile } from '../domain/version-file.ts';
 import type { RepositoryReader } from './ports.ts';
 
+import { fieldOf } from '../domain/configuration-values.ts';
 import { InvalidConfigurationError } from '../domain/errors.ts';
 
 const HOME_ASSISTANT_MANIFEST = /^custom_components\/[^/]+\/manifest\.json$/;
@@ -48,10 +49,9 @@ export class VersionFileDetector {
     if (!paths.has('package.json')) {
       return [];
     }
-    const manifest = JSON.parse((await this.reader.fileAt('package.json', ref)) ?? '{}') as {
-      version?: string;
-    };
-    if (!manifest.version) {
+    const manifest: unknown = JSON.parse((await this.reader.fileAt('package.json', ref)) ?? '{}');
+    const hasVersion = Boolean(fieldOf(manifest, 'version'));
+    if (!hasVersion) {
       return [];
     }
     const lockFiles = paths.has('package-lock.json')

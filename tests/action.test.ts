@@ -7,7 +7,14 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { runAction } from '../src/action.ts';
 import { pullRequestBodyOf } from '../src/domain/release-documents.ts';
 import { claudeAnswer } from './fake-claude.ts';
-import { fakeGitHub, type FakeRepository, type RecordedWrite } from './fake-github.ts';
+import {
+  fakeGitHub,
+  type FakePullRequest,
+  type FakeRepository,
+  type RecordedWrite,
+} from './fake-github.ts';
+import { textOfBody, urlOf } from './fetch-arguments.ts';
+import { itemAt, present } from './support.ts';
 
 const INPUTS: Record<string, string> = {
   'INPUT_ANTHROPIC-API-KEY': 'key',
@@ -61,18 +68,22 @@ describe('the action', () => {
   afterEach(() => {
     rmSync(directory, { recursive: true });
     for (const name of [...Object.keys(INPUTS), 'GITHUB_OUTPUT', 'GITHUB_STEP_SUMMARY']) {
-      delete process.env[name];
+      Reflect.deleteProperty(process.env, name);
     }
   });
 
-  const run = async (repository: FakeRepository, notes = NOTES, prompts: string[] = []) => {
+  const run = async (
+    repository: FakeRepository,
+    notes = NOTES,
+    prompts: string[] = [],
+  ): Promise<RecordedWrite[]> => {
     const writes: RecordedWrite[] = [];
     const github = fakeGitHub(repository, writes);
     await runAction(async (input, init) => {
-      if (new URL(String(input)).hostname !== 'api.anthropic.com') {
+      if (urlOf(input).hostname !== 'api.anthropic.com') {
         return github(input, init);
       }
-      prompts.push(String(init?.body));
+      prompts.push(textOfBody(init));
 
       return claudeAnswer(notes);
     });
@@ -80,12 +91,12 @@ describe('the action', () => {
     return writes;
   };
 
-  const output = (name: string) =>
+  const output = (name: string): string | undefined =>
     new RegExp(`^${name}<<(\\S+)\\n([^]*?)\\n?\\1$`, 'm').exec(
       readFileSync(outputFile, 'utf8'),
     )?.[2];
 
-  const mergedRelease = (version: string) => ({
+  const mergedRelease = (version: string): FakePullRequest => ({
     body: pullRequestBodyOf(`## ${version}\n\nNotes.`, {
       fingerprint: 'f',
       version,
@@ -95,7 +106,7 @@ describe('the action', () => {
     merge_commit_sha: 'released',
     merged_at: '2026-11-02T00:00:00Z',
     number: 1,
-    state: 'closed' as const,
+    state: 'closed',
     title: `chore(main): release ${version}`,
   });
 
@@ -117,19 +128,19 @@ describe('the action', () => {
       content: string;
       path: string;
     }[];
-    assert.deepEqual(tree.map((file) => file.path).sort(), ['CHANGELOG.md', 'package.json']);
+    assert.deepEqual(tree.map((file) => file.path).toSorted(), ['CHANGELOG.md', 'package.json']);
     assert.match(
-      tree.find((file) => file.path === 'package.json')!.content,
+      present(tree.find((file) => file.path === 'package.json')).content,
       /"version": "1\.0\.1"/,
     );
     assert.match(
-      tree.find((file) => file.path === 'CHANGELOG.md')!.content,
+      present(tree.find((file) => file.path === 'CHANGELOG.md')).content,
       /## \[1\.0\.1\][^]*Fixed the login crash\.[^]*## 1\.0\.0/,
     );
     const pullRequest = writes.find((write) => write.path === 'pulls')?.body;
     assert.equal(pullRequest?.title, 'chore(main): release 1.0.1');
     assert.match(
-      String(pullRequest?.body),
+      String(pullRequest.body),
       /Fixed the login crash\.[^]*### Support[^]*<!-- release-autopilot: /,
     );
     assert.equal(output('released'), 'false');
@@ -146,8 +157,8 @@ describe('the action', () => {
       writes.map((write) => write.path),
       ['releases'],
     );
-    assert.equal(writes[0].body.tag_name, 'v1.0.0');
-    assert.equal(writes[0].body.target_commitish, 'released');
+    assert.equal(itemAt(writes, 0).body.tag_name, 'v1.0.0');
+    assert.equal(itemAt(writes, 0).body.target_commitish, 'released');
     assert.equal(output('released'), 'true');
     assert.equal(output('tag'), 'v1.0.0');
     assert.equal(output('version'), '1.0.0');
@@ -202,7 +213,7 @@ describe('the action', () => {
       NOTES,
       prompts,
     );
-    assert.match(prompts[0], /The maintainer asked for this release/);
+    assert.match(itemAt(prompts, 0), /The maintainer asked for this release/);
     assert.match(
       String(writes.find((write) => write.path === 'pulls')?.body.body),
       /"forced":true/,

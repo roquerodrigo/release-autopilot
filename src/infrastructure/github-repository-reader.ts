@@ -5,6 +5,8 @@ import type { CommitSummary } from '../domain/release-plan.ts';
 import type { CommitDetails } from '../domain/release-source.ts';
 
 import { isReleaseTag } from '../domain/release-plan.ts';
+import { repositoryCoordinatesOf } from '../domain/repository-coordinates.ts';
+import { failedWithStatus } from './request-status.ts';
 
 const NOT_FOUND = 404;
 
@@ -17,7 +19,7 @@ export class GitHubRepositoryReader implements RepositoryReader {
   constructor(octokit: Octokit, repository: string) {
     this.octokit = octokit;
     this.repository = repository;
-    const [owner, repo] = repository.split('/');
+    const { owner, repo } = repositoryCoordinatesOf(repository);
     this.owner = owner;
     this.repo = repo;
   }
@@ -93,6 +95,8 @@ export class GitHubRepositoryReader implements RepositoryReader {
         repo: this.repo,
       });
 
+      // The raw format answers with the text of the file, which the types of the client leave out.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       return data as unknown as string;
     });
   }
@@ -104,7 +108,12 @@ export class GitHubRepositoryReader implements RepositoryReader {
       repo: this.repo,
     });
 
-    return data.parents[0].sha;
+    const [parent] = data.parents;
+    if (!parent) {
+      throw new Error(`${ref} has no parent commit`);
+    }
+
+    return parent.sha;
   }
 
   async hasReleaseTag(): Promise<boolean> {
@@ -157,7 +166,7 @@ export class GitHubRepositoryReader implements RepositoryReader {
     try {
       return await request();
     } catch (error) {
-      if ((error as { status?: number }).status === NOT_FOUND) {
+      if (failedWithStatus(error, NOT_FOUND)) {
         return undefined;
       }
       throw error;

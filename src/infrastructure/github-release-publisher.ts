@@ -8,6 +8,11 @@ import type {
 } from '../application/ports.ts';
 
 import { releaseBranchOf } from '../application/ports.ts';
+import {
+  type RepositoryCoordinates,
+  repositoryCoordinatesOf,
+} from '../domain/repository-coordinates.ts';
+import { failedWithStatus } from './request-status.ts';
 
 interface GitHubPullRequest {
   body: null | string;
@@ -16,6 +21,12 @@ interface GitHubPullRequest {
   merged_at: null | string;
   number: number;
 }
+
+interface MergedGitHubPullRequest extends GitHubPullRequest {
+  merged_at: string;
+}
+
+const ALREADY_EXISTS = 422;
 
 export class GitHubReleasePublisher implements ReleasePublisher {
   private readonly octokit: Octokit;
@@ -26,7 +37,7 @@ export class GitHubReleasePublisher implements ReleasePublisher {
   constructor(octokit: Octokit, repository: string, reporter: Reporter) {
     this.octokit = octokit;
     this.reporter = reporter;
-    const [owner, repo] = repository.split('/');
+    const { owner, repo } = repositoryCoordinatesOf(repository);
     this.owner = owner;
     this.repo = repo;
   }
@@ -67,8 +78,8 @@ export class GitHubReleasePublisher implements ReleasePublisher {
   async findLatestMergedPullRequest(branch: string): Promise<ReleasePullRequest | undefined> {
     const pullRequests = await this.pullRequestsFrom(branch, 'closed');
     const merged = pullRequests
-      .filter((pullRequest) => pullRequest.merged_at)
-      .sort((first, second) => second.merged_at!.localeCompare(first.merged_at!));
+      .filter(isMerged)
+      .toSorted((first, second) => second.merged_at.localeCompare(first.merged_at));
 
     return merged[0] && toReleasePullRequest(merged[0]);
   }
@@ -140,7 +151,7 @@ export class GitHubReleasePublisher implements ReleasePublisher {
         return;
       } catch (error) {
         // A closed pull request can leave its branch behind, and then it is simply overwritten.
-        if ((error as { status?: number }).status !== 422) {
+        if (!failedWithStatus(error, ALREADY_EXISTS)) {
           throw error;
         }
       }
@@ -170,12 +181,16 @@ export class GitHubReleasePublisher implements ReleasePublisher {
     return data;
   }
 
-  private target() {
+  private target(): RepositoryCoordinates {
     return {
       owner: this.owner,
       repo: this.repo,
     };
   }
+}
+
+function isMerged(pullRequest: GitHubPullRequest): pullRequest is MergedGitHubPullRequest {
+  return Boolean(pullRequest.merged_at);
 }
 
 function toReleasePullRequest(
