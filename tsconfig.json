@@ -13,5 +13,5 @@
     "types": ["node"],
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "tests"]
+  "include": ["oxlint.config.ts", "src", "tests"]
 }
