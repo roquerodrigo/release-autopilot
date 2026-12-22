@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.6.2](https://github.com/roquerodrigo/release-autopilot/compare/v1.6.1...v1.6.2) (2026-12-22)
+
+### Improvements
+
+- Updated bundled dependencies: `@anthropic-ai/sdk` to 1.21.0 and release-please to 17.12.1. ([#50](https://github.com/roquerodrigo/release-autopilot/pull/50), [#54](https://github.com/roquerodrigo/release-autopilot/pull/54), [#55](https://github.com/roquerodrigo/release-autopilot/pull/55), [#58](https://github.com/roquerodrigo/release-autopilot/pull/58))
+
+### Bug fixes
+
+- A hacs.json or package.json that contains null now fails with a clearer error message. ([#57](https://github.com/roquerodrigo/release-autopilot/pull/57))
+
 ## [1.6.1](https://github.com/roquerodrigo/release-autopilot/compare/v1.6.0...v1.6.1) (2026-11-30)
 
 ### Improvements
