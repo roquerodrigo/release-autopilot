@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.7.0](https://github.com/roquerodrigo/release-autopilot/compare/v1.6.2...v1.7.0) (2026-12-25)
+
+Release notes now use a newer Sonnet model at high effort by default and no longer include filler text.
+
+### Improvements
+
+- Release notes are now written by the claude-sonnet-5-6 model by default; projects that set model in their configuration are unaffected. ([#59](https://github.com/roquerodrigo/release-autopilot/pull/59))
+- Release notes are now written at high effort by default; projects that set effort in their configuration are unaffected. ([#61](https://github.com/roquerodrigo/release-autopilot/pull/61))
+
+### Bug fixes
+
+- Filler text such as a lone x no longer appears in release notes, as text with no words is now treated as empty. ([#59](https://github.com/roquerodrigo/release-autopilot/pull/59))
+
 ## [1.6.2](https://github.com/roquerodrigo/release-autopilot/compare/v1.6.1...v1.6.2) (2026-12-22)
 
 ### Improvements
