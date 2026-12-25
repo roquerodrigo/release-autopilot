@@ -9,7 +9,7 @@ import { declaredVersionFile, type VersionFile } from './version-file.ts';
 
 export const CONFIGURATION_PATH = '.release-autopilot.yml';
 const DEFAULT_CHANGELOG_PATH = 'CHANGELOG.md';
-const DEFAULT_EFFORT = 'medium';
+const DEFAULT_EFFORT = 'high';
 const DEFAULT_LANGUAGE = 'en';
 const DEFAULT_MODEL = 'claude-sonnet-5-6';
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;

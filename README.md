@@ -226,7 +226,7 @@ prompt: |
 
 # The model that writes the notes, and its effort: low, medium, high, xhigh or max.
 model: claude-sonnet-5-6
-effort: medium
+effort: high
 
 # Asks for a title of a few words, written in bold above the text.
 title: true
