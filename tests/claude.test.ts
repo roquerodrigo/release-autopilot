@@ -65,7 +65,7 @@ describe('ClaudeNotesAuthor', () => {
       'The model read 1 tokens and wrote 1, and stopped with end_turn',
       `The model answered: ${JSON.stringify(NOTES)}`,
     ]);
-    assert.equal(itemAt(requests, 0).model, 'claude-sonnet-5-5');
+    assert.equal(itemAt(requests, 0).model, 'claude-sonnet-5-6');
     assert.equal((itemAt(requests, 0).output_config as { effort: string }).effort, 'medium');
   });
 
