@@ -190,6 +190,8 @@ follows the edit.
   outside a code span, where a scheme such as `http://` stays as text,
   or omits a breaking commit, and a mention such as `@latest` is written as code, so it
   notifies nobody. Patches and descriptions from bots never reach it.
+- A text with no word in it, such as `x` or `-`, counts as empty, and notes with an empty
+  entry are rejected, since a change may be missing from them.
 - Rejected notes are written again, up to three attempts, and the run fails only when
   every attempt is rejected. The log shows every answer of the model, and each rejection
   as a warning with its reason.

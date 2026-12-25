@@ -148,6 +148,21 @@ describe('PrepareReleasePullRequest', () => {
     assert.match(itemAt(publisher.written, 0).body, /- Added a thing\./);
   });
 
+  it('never publishes filler, neither in an entry nor in the summary', async () => {
+    const entry = writtenEntry('added', 'Added a thing.');
+    const author = new FixedAuthor(writtenNotes(entry, writtenEntry('changed', 'x')), {
+      ...writtenNotes(entry),
+      summary: { en: 'x' },
+    });
+    await prepare(PLAN, author).run('main');
+    assert.equal(author.calls, 2);
+    assert.match(itemAt(reporter.warnings, 0), /an entry is empty/);
+    assert.match(
+      itemAt(publisher.written, 0).body,
+      /\(2026-11-02\)\n\n### New features\n\n- Added a thing\.\n\n### Support/,
+    );
+  });
+
   it('settles an answer off the schema by what the notes need from it', async () => {
     const answering = (answer: unknown): FixedAuthor => new FixedAuthor(answer as WrittenNotes);
     const entry = writtenEntry('added', 'Added a thing.');

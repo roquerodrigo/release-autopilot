@@ -78,6 +78,14 @@ describe('ClaudeNotesAuthor', () => {
     assert.equal(reporter.infos.at(-1), 'The model answered: {"entries"');
   });
 
+  it('rejects notes that never matched the schema', async () => {
+    const { author } = authorAnswering('{"entries"', 'schema_enforcement_failed');
+    await assert.rejects(
+      author.write(SOURCE, ProjectConfiguration.parse(undefined, 'en'), { forced: false }),
+      /the model stopped with schema_enforcement_failed/,
+    );
+  });
+
   it('rejects an answer with no text', async () => {
     const { author, reporter } = authorAnswering(undefined);
     await assert.rejects(

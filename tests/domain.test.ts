@@ -491,6 +491,26 @@ describe('notes', () => {
     rejected(writtenNotes(writtenEntry('added', '![image](x)')));
     rejected(writtenNotes(writtenEntry('added', '<details>hidden')));
     rejected(writtenNotes(writtenEntry('added', '   ')));
+    for (const filler of ['x', '-', '...', 'N/A']) {
+      rejected(writtenNotes(writtenEntry('added', filler)));
+    }
+    rejected(
+      writtenNotes({
+        ...writtenEntry('added', 'Text.'),
+        text: {
+          en: 'x',
+          'pt-BR': 'Texto.',
+        },
+      }),
+    );
+    rejected(
+      {
+        ...writtenNotes(writtenEntry('added', 'Text.')),
+        title: { en: 'x' },
+      },
+      sourceOf(),
+      'title: true',
+    );
     rejected(writtenNotes(writtenEntry('unknown', 'Text.')));
     rejected(writtenNotes(writtenEntry('added', 'Text.')), sourceOf(), 'title: true');
     rejected(writtenNotes(writtenEntry('added', 'Left **open')), sourceOf(), 'bold_entries: true');
