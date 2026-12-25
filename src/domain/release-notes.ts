@@ -12,6 +12,9 @@ const CODE_SPAN = /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
 const FORBIDDEN_MARKUP = /https?:\/\/|!\[|\]\(|<\s*\/?\s*(details|summary)/i;
 const MENTION = /(?<![\w.`])@[\w-]+(?:\/[\w.-]+)?/g;
 
+// The schema makes every text mandatory, so the model may fill one it has no use for with "x" or "-".
+const WORD = /\p{L}{2}|\p{Ideographic}/u;
+
 export interface LocalizedNotes {
   changelog: ChangelogTarget;
   text: string;
@@ -55,6 +58,10 @@ function bullet(text: string, pullRequests: readonly number[], repository: strin
 }
 
 function publishableLine(text: string): string {
+  if (!WORD.test(text)) {
+    return '';
+  }
+
   return text.split(/\s+/).filter(Boolean).join(' ').replace(MENTION, '`$&`');
 }
 
