@@ -106,10 +106,10 @@ initial_version: 0.1.0
 
   it('writes with the default model and effort unless told otherwise', () => {
     assert.equal(english().model, 'claude-sonnet-5-6');
-    assert.equal(english().effort, 'medium');
-    const configuration = english('model: claude-opus-5-5\neffort: high\n');
+    assert.equal(english().effort, 'high');
+    const configuration = english('model: claude-opus-5-5\neffort: low\n');
     assert.equal(configuration.model, 'claude-opus-5-5');
-    assert.equal(configuration.effort, 'high');
+    assert.equal(configuration.effort, 'low');
   });
 
   it('always keeps the breaking section, first', () => {

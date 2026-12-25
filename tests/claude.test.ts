@@ -48,13 +48,10 @@ function authorAnswering(
 describe('ClaudeNotesAuthor', () => {
   it('asks the configured model at the configured effort, with no tools', async () => {
     const { author, requests } = authorAnswering(JSON.stringify(NOTES));
-    const configuration = ProjectConfiguration.parse(
-      'model: claude-opus-5-5\neffort: high\n',
-      'en',
-    );
+    const configuration = ProjectConfiguration.parse('model: claude-opus-5-5\neffort: low\n', 'en');
     assert.deepEqual(await author.write(SOURCE, configuration, { forced: false }), NOTES);
     assert.equal(itemAt(requests, 0).model, 'claude-opus-5-5');
-    assert.equal((itemAt(requests, 0).output_config as { effort: string }).effort, 'high');
+    assert.equal((itemAt(requests, 0).output_config as { effort: string }).effort, 'low');
     assert.equal(itemAt(requests, 0).tools, undefined);
   });
 
@@ -66,7 +63,7 @@ describe('ClaudeNotesAuthor', () => {
       `The model answered: ${JSON.stringify(NOTES)}`,
     ]);
     assert.equal(itemAt(requests, 0).model, 'claude-sonnet-5-6');
-    assert.equal((itemAt(requests, 0).output_config as { effort: string }).effort, 'medium');
+    assert.equal((itemAt(requests, 0).output_config as { effort: string }).effort, 'high');
   });
 
   it('rejects notes the model did not finish, after logging what it wrote', async () => {
