@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.1](https://github.com/roquerodrigo/release-autopilot/compare/v1.7.0...v1.7.1) (2026-12-28)
+
+### Improvements
+
+- Updated `@anthropic-ai/sdk` to 1.23.0. ([#62](https://github.com/roquerodrigo/release-autopilot/pull/62))
+- Updated `release-please` to 17.13.1. ([#62](https://github.com/roquerodrigo/release-autopilot/pull/62))
+
 ## [1.7.0](https://github.com/roquerodrigo/release-autopilot/compare/v1.6.2...v1.7.0) (2026-12-25)
 
 Release notes now use a newer Sonnet model at high effort by default and no longer include filler text.
