@@ -14,3 +14,7 @@ rules:
       # requests, but it checks nothing out and only calls the issues API, so
       # no pull request content reaches a shell.
       - auto-assign.yml
+      # A comment starts the code review only when its author can write to the
+      # repository. Pull requests from forks are refused before anything is
+      # checked out, and nothing from the pull request reaches a shell.
+      - code-review.yml
